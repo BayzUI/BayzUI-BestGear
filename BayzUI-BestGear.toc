@@ -1,0 +1,77 @@
+## Interface: 16001
+## Title: BayzUI - Best Gear
+## Title-enUS: BayzUI - Best Gear
+## Title-koKR: BayzUI - Best Gear
+## Title-deDE: BayzUI - Best Gear
+## Title-frFR: BayzUI - Best Gear
+## Title-esES: BayzUI - Best Gear
+## Title-esMX: BayzUI - Best Gear
+## Title-ruRU: BayzUI - Best Gear
+## Title-zhCN: BayzUI - Best Gear
+## Title-zhTW: BayzUI - Best Gear
+## Notes: Finds the best gear you can wear right now for your class and level - and exactly where it drops, who crafts it, or which quest gives it. DPS / Tank / Heal side by side. For WoW Forever. (/bzgear, /bestgear)
+## Notes-enUS: Finds the best gear you can wear right now for your class and level - and exactly where it drops, who crafts it, or which quest gives it. DPS / Tank / Heal side by side. For WoW Forever. (/bzgear, /bestgear)
+## Notes-koKR: 내 직업과 레벨에서 지금 입을 수 있는 최고의 장비를 찾고, 어디서 나오는지(던전·제작·퀘스트)까지 알려줍니다. 딜/탱/힐을 나란히 비교. WoW Forever용. (/bzgear, /bestgear, /내템)
+## Notes-deDE: Findet die beste Ausrüstung für deine Klasse und Stufe samt Fundort (Dungeon, Handwerk, Quest). DPS / Tank / Heiler nebeneinander. (/bzgear, /bestgear)
+## Notes-frFR: Trouve le meilleur équipement pour votre classe et niveau avec sa source (donjon, métier, quête). DPS / Tank / Soins côte à côte. (/bzgear, /bestgear)
+## Notes-esES: Encuentra el mejor equipo para tu clase y nivel y dónde conseguirlo (mazmorra, profesión, misión). DPS / Tanque / Sanación lado a lado. (/bzgear, /bestgear)
+## Notes-esMX: Encuentra el mejor equipo para tu clase y nivel y dónde conseguirlo (mazmorra, profesión, misión). DPS / Tanque / Sanación lado a lado. (/bzgear, /bestgear)
+## Notes-ruRU: Находит лучшую экипировку для вашего класса и уровня и указывает источник (подземелье, профессия, задание). Боец / Танк / Лекарь рядом. (/bzgear, /bestgear)
+## Notes-zhCN: 查找适合当前职业与等级的最佳装备及获取来源（地下城、专业制作、任务）。输出/坦克/治疗并排对比。(/bzgear, /bestgear)
+## Notes-zhTW: 尋找適合目前職業與等級的最佳裝備及取得來源（地城、專業製作、任務）。輸出/坦克/治療並排對比。(/bzgear, /bestgear)
+## OptionalDeps: BayzUI-Data
+## Author: BayzUI
+## Version: 1.0.0
+## Category: BayzUI
+## IconTexture: Interface\AddOns\BayzUI-BestGear\Media\icon
+## AddonCompartmentFunc: BayzUI_BestGear_OnAddonCompartmentClick
+## X-Curse-Project-ID: 1728236
+## X-License: GPL-3.0
+## X-Credits: Classic-DB (CMaNGOS, GPL-3.0)
+## X-Website: https://github.com/BayzUI/BayzUI-BestGear
+## X-Donate: https://buymeacoffee.com/qqhrqqhr2
+## SavedVariables: BayzUI_BestGearDB, BayzUI_SharedData, BayzUI_ShareStore_BestGear
+
+Libs\BayzUIGamePad\GamePad.lua
+Libs\BayzUISkin\Skin.lua
+Libs\BayzUIShare\Share.lua
+Libs\BayzUISettings\Settings.lua
+Data\GearFacts.lua
+Data\GearStats.lua
+Data\DropPages.lua
+Data\QuestData.lua
+Data\CraftData.lua
+Data\ForeverExtra.lua
+Data\SetData.lua
+Data\SetText.lua
+Data\ReferenceBiS.lua
+Data\DungeonData.lua
+Data\WorldData.lua
+Data\ItemSources.lua
+Data\NamesKO.lua
+Next\Core.lua
+Next\Text.lua
+Next\Languages.lua
+Next\Rules.lua
+Next\Stats.lua
+Next\Outfit.lua
+Next\Effects.lua
+Next\Score.lua
+Next\Compare.lua
+Next\Sources.lua
+Next\Catalog.lua
+Next\Ranking.lua
+Next\Learner.lua
+Next\Bridge.lua
+Next\Recommend.lua
+Next\TipLines.lua
+Next\Widgets.lua
+Next\Options.lua
+Next\Launcher.lua
+Next\Window.lua
+Next\Criteria.lua
+Next\Search.lua
+Next\TryOn.lua
+Next\Export.lua
+Next\ForeverExtras.lua
+Next\Commands.lua
