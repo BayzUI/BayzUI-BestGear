@@ -14,7 +14,7 @@ local NAME, MAIN = "BayzUIBestGearCriteria", "BayzUIBestGearFrame"
 local WIDTH, HEIGHT = 400, 500
 local ROW = 17
 local WEIGHTS = 10
-local TOPICS = { "spec", "level", "outfit", "class-view", "view" }
+local TOPICS = { "spec", "score", "level", "outfit", "class-view", "view" }
 local TONES = {
     plain = { 1, 1, 1 }, dim = { 0.62, 0.62, 0.62 }, gold = { 1, 0.827, 0.373 }, warn = { 1, 0.7, 0.3 },
 }
@@ -78,13 +78,17 @@ local function build()
                         "Other class preview: hit and power use level averages.", "warn")
                 end
             end
+        elseif row.kind == "tank" then
+            add({ key = "tank", left = row.text, tone = "plain" })
         end
     end
 
     head("#bis", "BiS")
-    note("bis1", "BiS: 현재 요구 레벨·획득처 조건에서 부위별 1위", "BiS: first in each slot for the current level and source filters")
-    note("bis2", "반지·장신구는 1·2위가 BiS입니다. 그 아래 순위는 대체품입니다.",
-        "For rings and trinkets the top two are BiS. The places below are alternatives.")
+    add({ key = "bis1", left = ns.T("선정 기준", "Rule"), right = ns.T("부위별 1위", "Rank #1"),
+        tip = ns.T("BiS: 현재 요구 레벨·획득처 조건에서 부위별 1위", "BiS: first in each slot for the current level and source filters"), tone = "plain" })
+    add({ key = "bis2", left = ns.T("반지 · 장신구", "Rings & Trinkets"), right = ns.T("1·2위 BiS", "Top 2 BiS"),
+        tip = ns.T("반지·장신구는 1·2위가 BiS입니다. 그 아래 순위는 대체품입니다.",
+            "For rings and trinkets the top two are BiS. The places below are alternatives."), tone = "plain" })
 
     local caps = 0
     for i = 1, #rows do
@@ -92,37 +96,40 @@ local function build()
         if row.kind == "cap" then
             if caps == 0 then head("#caps", ns.T("상한", "Caps")) end
             caps = caps + 1
-            add({ key = "cap:" .. tostring(row.key), left = row.text, tone = "plain" })
+            local k, v = row.text:match("^(.-):%s*(.+)$")
+            add({ key = "cap:" .. tostring(row.key), left = k or row.text, right = v,
+                tip = ns.T("적중·숙련·방어 숙련은 상한까지만 높게 칩니다.", "Hit, expertise and defense count fully only up to their caps."),
+                tone = "plain" })
         end
-    end
-    if caps > 0 then
-        note("capnote", "적중·숙련·방어 숙련은 상한까지만 높게 칩니다.", "Hit, expertise and defense count fully only up to their caps.")
     end
 
     head("#worth", ns.T("능력치 1점의 가치", "Worth of one point"))
-    note("worth1", "점수: 아이템 능력치마다 아래 '1점의 가치'를 곱해 더한 값",
-        "Score: each item stat times its worth per point (below), added up")
-    note("worth2", "가치: 60레벨 기준값을 지금 레벨과 내 전투력·주문력에 맞춘 값",
-        "Worth: level-60 values fitted to your level and your attack / spell power")
     local shown = 0
     for i = 1, #rows do
         local row = rows[i]
         if row.kind == "weight" and shown < WEIGHTS then
             shown = shown + 1
             add({ key = "w:" .. tostring(row.key), left = row.label or tostring(row.key), right = format("%.2f", row.value),
+                tip = ns.T("가치: 60레벨 기준값을 지금 레벨과 내 전투력·주문력에 맞춘 값",
+                    "Worth: level-60 values fitted to your level and your attack / spell power"),
                 tone = "plain" })
         elseif row.kind == "dps" then
             add({ key = "d:" .. tostring(row.key), left = row.label or tostring(row.key), right = format("%.2f", row.value),
+                tip = ns.T("점수: 아이템 능력치마다 아래 '1점의 가치'를 곱해 더한 값",
+                    "Score: each item stat times its worth per point (below), added up"),
                 tone = "plain" })
         end
     end
 
     head("#notes", ns.T("참고", "Notes"))
-    note("n1", "60레벨 기준값은 추정값이라 실제와 다를 수 있습니다.", "The level-60 values are estimates and may differ in play.")
+    add({ key = "n1", left = ns.T("계산 방식", "Model"), right = ns.T("추정 가중치", "Est. weights"),
+        tip = ns.T("60레벨 기준값은 추정값이라 실제와 다를 수 있습니다.", "The level-60 values are estimates and may differ in play."),
+        tone = "dim" })
     if type(profile.relics) == "table" and next(profile.relics) ~= nil then
-        note("n2", "성물은 주문 효과가 역할에 맞는 순서로 표시합니다.", "Relics are ordered by how their spell effects suit each role.")
+        add({ key = "n2", left = ns.T("성물", "Relics"), right = ns.T("역할별 정렬", "By role"),
+            tip = ns.T("성물은 주문 효과가 역할에 맞는 순서로 표시합니다.", "Relics are ordered by how their spell effects suit each role."),
+            tone = "dim" })
     end
-    note("n3", "점수는 직업·역할별 스탯 가중치로 계산한 추정치입니다.", "Scores are estimates from per-class/role stat weights.")
     return lines
 end
 
@@ -190,7 +197,7 @@ local function describe()
                     end
                 end,
                 onEnter = function(row, line)
-                    if line.tip and row.left:IsTruncated() then W.Tip(row, nil, line.tip, "ANCHOR_LEFT") end
+                    if line.tip and (line.tip ~= line.left or row.left:IsTruncated()) then W.Tip(row, nil, line.tip, "ANCHOR_LEFT") end
                 end,
             })
             win.list.frame:SetPoint("TOPLEFT", body, "TOPLEFT", 0, 0)

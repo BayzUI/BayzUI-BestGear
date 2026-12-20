@@ -1,4 +1,5 @@
 local _, ns = ...
+local _D = _G.BayzUI_Data; if type(_D) == "table" and _D.formatVersion == 2 and type(_D.CanLoad) == "function" and _D.CanLoad("Gear") then ns._sharedGearData = true; return end
 ns.NamesKO = {
     boss = {
         ["Amethrax"] = "아메스랙스",

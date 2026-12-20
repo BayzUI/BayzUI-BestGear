@@ -1,4 +1,7 @@
 local _, ns = ...
+local _D = _G.BayzUI_Data; if type(_D) == "table" and _D.formatVersion == 2 and type(_D.CanLoad) == "function" and _D.CanLoad("Gear") then ns._sharedGearData = true; return end
+local _raw = [===[
+local ns = ...
 ns.ItemSources = {
 
     items = {
@@ -1087,3 +1090,27 @@ ns.ItemSources = {
         ["Wolf Master Nandos"] = "늑대왕 난도스",
     },
 }
+]===]
+if type(ns) == "table" then
+    local function load()
+        if not _raw then return ns.ItemSources end
+        local s = _raw
+        _raw = nil
+        assert(loadstring(s, "BestGear:ItemSources"))(ns)
+        return ns.ItemSources
+    end
+    ns._localGearLoaders = ns._localGearLoaders or {}
+    ns._localGearLoaders.ItemSources = load
+    ns.ItemSources = setmetatable({}, {
+        __index = function(_, k)
+            local t = load()
+            return type(t) == "table" and t[k] or nil
+        end,
+        __newindex = function(_, k, v)
+            local t = load()
+            if type(t) == "table" then t[k] = v end
+        end,
+    })
+else
+    assert(loadstring(_raw, "BestGear:ItemSources"))(ns)
+end

@@ -1,4 +1,7 @@
 local _, ns = ...
+local _D = _G.BayzUI_Data; if type(_D) == "table" and _D.formatVersion == 2 and type(_D.CanLoad) == "function" and _D.CanLoad("Gear") then ns._sharedGearData = true; return end
+assert(loadstring([===[
+local ns = ...
 ns.QUESTS = {
 [6]={"Bounty on Garrick Padfoot",5,2,0,77,{6076,60,3070},{}},
 [9]={"The Killing Fields",15,8,0,77,{3578,1561},{}},
@@ -1051,3 +1054,4 @@ ns.QUESTS = {
 [97250]={"Wrongly Blamed, Justly Corrected",23,18,0,178,{277286,277288,277289},{}},
 
 }
+]===], "BestGear:QuestData"))(ns)

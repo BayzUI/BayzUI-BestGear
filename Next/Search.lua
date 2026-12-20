@@ -18,7 +18,7 @@ local TOP, FOOT = 116, 26
 local ROW = 36
 local SHOWN = 150
 local JOB, TYPING = "search", "search.typed"
-local TOPICS = { "ranking", "outfit", "sources", "spec", "level", "catalog", "view" }
+local TOPICS = { "ranking", "outfit", "sources", "spec", "level", "catalog", "view", "wishlist" }
 local QUALITIES = {
     { 1, "일반", "Common" }, { 2, "고급", "Uncommon" }, { 3, "희귀", "Rare" }, { 4, "영웅", "Epic" },
     { 5, "전설", "Legendary" },
@@ -262,7 +262,14 @@ local function rowDraw(row, item)
     local words = item.req > 0 and ns.F("요구 %d", "Req. %d", item.req) or ns.T("요구 없음", "No level req.")
     if item.ilvl > 0 then words = words .. " · " .. ns.T("아이템 레벨", "Item Level") .. " " .. item.ilvl end
     put(row, "req", words)
-    put(row, "source", ns.Sources.Text.Compact(ns.Sources.Primary(item.id), item.id))
+    local src = ns.Sources.Text.Compact(ns.Sources.Primary(item.id), item.id) or ""
+    if ns.Forever and type(ns.Forever.FormatMarketPriceBadge) == "function" then
+        local priceBadge = ns.Forever.FormatMarketPriceBadge(item.id, nil, nil, true)
+        if priceBadge then
+            src = (src ~= "" and (src .. " · ") or "") .. priceBadge
+        end
+    end
+    put(row, "source", src)
 end
 
 local function rowClear(row)
@@ -472,8 +479,21 @@ local function build(win, _, body)
     })
     win.list.frame:SetPoint("TOPLEFT", left, "TOPLEFT", 3, -3)
     win.list.frame:SetPoint("BOTTOMRIGHT", left, "BOTTOMRIGHT", -3, 3)
-    win.pick = W.Item(right, { size = 20, width = DETAIL_W - 16, height = 22, font = "GameFontNormal", mouse = true })
+    win.pick = W.Item(right, { size = 20, width = DETAIL_W - 84, height = 22, font = "GameFontNormal", mouse = true })
     win.pick:SetPoint("TOPLEFT", right, "TOPLEFT", 8, -6)
+    win.pick:SetPoint("TOPRIGHT", right, "TOPRIGHT", -74, -6)
+    win.wishBtn = W.Button(right, {
+        text = { "☆ 위시", "☆ Wish" }, width = 64, height = 20, tone = "steel",
+        onClick = function()
+            if picked and ns.Compare and type(ns.Compare.SetWish) == "function" then
+                ns.Compare.SetWish(picked)
+                win:RefreshNow()
+            end
+        end,
+        tip = { "선택한 아이템을 위시리스트에 추가/해제합니다.", "Toggle this item in your Wish List." },
+    })
+    win.wishBtn:SetPoint("TOPRIGHT", right, "TOPRIGHT", -6, -6)
+    win.wishBtn:Hide()
     local main = ns.Window
     if type(main) == "table" and type(main.DetailList) == "function" then
         win.lines = main.DetailList(right, win)
@@ -557,6 +577,14 @@ local function refresh(win)
     if win.shown.pick ~= picked then
         win.shown.pick = picked
         win.pick:SetItem(picked)
+    end
+    if win.wishBtn then
+        if win.wishBtn:IsShown() ~= (picked ~= nil) then win.wishBtn:SetShown(picked ~= nil) end
+        if picked then
+            local wished = (ns.Compare and type(ns.Compare.IsWish) == "function" and ns.Compare.IsWish(picked))
+                or (ns.Forever and type(ns.Forever.IsWishlisted) == "function" and ns.Forever.IsWishlisted(picked))
+            win.wishBtn.text:SetText(wished and ("|cffffd35f" .. ns.T("★ 위시됨", "★ Wished") .. "|r") or ns.T("☆ 위시", "☆ Wish"))
+        end
     end
     if win.lines then win.lines:SetItems(detailLines(picked)) end
     put(win, "status", statusWords())

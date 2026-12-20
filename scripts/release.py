@@ -56,15 +56,33 @@ def build(root, output):
         raise ValueError('TOC and release.json project IDs differ')
     if field('Interface') != config['interface']:
         raise ValueError('TOC and release.json interface versions differ')
+    # Upstream source tables and legacy files stay in the checkout for data tools.
+    # Release archives ship only the active manifest files, artwork, and licenses.
+    manifest_files = {line.strip().replace('\\', '/') for line in toc.splitlines()
+                      if line.strip() and not line.strip().startswith('#')}
     files = {}
     for path in sorted(root.rglob('*')):
         relative = path.relative_to(root)
         if any(part in EXCLUDED or part.startswith('.') for part in relative.parts):
             continue
-        if path.is_file() and (path.suffix.lower() in EXTENSIONS or path.name.startswith(('LICENSE', 'COPYING'))):
+        if not path.is_file():
+            continue
+        rel_posix = relative.as_posix()
+        suffix = path.suffix.lower()
+        is_license = path.name.startswith(('LICENSE', 'COPYING'))
+        is_manifest = rel_posix in manifest_files or rel_posix == addon + '.toc' or suffix == '.xml'
+        is_media = (
+            relative.parts[0] == 'Media'
+            or rel_posix.startswith('Libs/BayzUISkin/Media/')
+            or rel_posix.startswith('Libs/BayzUILook/Media/')
+            or rel_posix == 'Libs/BayzUIShare/Icon.tga'
+        )
+        if not (is_manifest or is_license or (is_media and suffix in EXTENSIONS)):
+            continue
+        if suffix in EXTENSIONS or is_license:
             if path.is_symlink():
                 raise ValueError('Symlinks are not supported: ' + str(relative))
-            files[relative.as_posix()] = path
+            files[rel_posix] = path
     validate_references(files, toc)
     output.mkdir(parents=True, exist_ok=True)
     archive = output / (addon + '-v' + version + '-forever.zip')

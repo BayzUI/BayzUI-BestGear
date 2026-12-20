@@ -11,7 +11,7 @@ local Core = {}
 ns.Core = Core
 _G.BayzUI_BestGear = ns
 
-Core.budget = { normal = 2, combat = 1, front = 3, frontShare = 0, frontMost = 3 }
+Core.budget = { normal = 6, combat = 1, front = 14, frontShare = 0.35, frontMost = 18 }
 
 local function isSecret(v)
     return type(issecretvalue) == "function" and issecretvalue(v) == true

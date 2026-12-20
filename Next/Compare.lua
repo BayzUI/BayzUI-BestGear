@@ -13,21 +13,28 @@ local NONE, NO_SETS = {}, {}
 local WEAK = { __mode = "k" }
 
 local results
-local seenStamp, seenLocale, seenSets
+local seenStamp, seenLocale, seenSets, seenPreset, seenThreat
 local baselines = setmetatable({}, WEAK)
 local nothingWorn
+local lastAnswer
 
 local function forget()
     if results then results.wipe() end
     if next(baselines) then baselines = setmetatable({}, WEAK) end
+    lastAnswer = nil
 end
 
 local function kept()
     results = results or ns.Stats.NewCache(KEPT)
+    local db = ns.db
+    local preset = db and db.capPreset or "raid"
+    local threat = db and db.tankThreatShare or 0
     local stamp, locale, sets = ns.Score.Stamp(), ns.GetActiveLocale(), ns.Stats.SetStamp()
-    if stamp ~= seenStamp or locale ~= seenLocale or sets ~= seenSets then
+    if stamp ~= seenStamp or locale ~= seenLocale or sets ~= seenSets
+        or preset ~= seenPreset or threat ~= seenThreat then
         forget()
         seenStamp, seenLocale, seenSets = stamp, locale, sets
+        seenPreset, seenThreat = preset, threat
     end
     return results
 end
@@ -39,6 +46,7 @@ end
 
 Core.Listen("outfit", forget)
 Core.Listen("spec", forget)
+Core.Listen("score", forget)
 Core.Listen("level", forget)
 
 Core.Listen("item", function(_, id)
@@ -229,21 +237,33 @@ end
 
 function ns.IsReviewWish(id)
     id = Core.Num(id)
-    local book = id and wishes(false) or nil
-    return book ~= nil and book[id] == true
+    if not id then return false end
+    local book = wishes(false)
+    if book ~= nil and book[id] == true then return true end
+    local db = ns.db
+    return type(db) == "table" and type(db.reviewWishes) == "table" and db.reviewWishes[id] == true
 end
+
+Compare.IsWish = ns.IsReviewWish
 
 function Compare.SetWish(id, on)
     id = Core.Num(id)
     local book = id and wishes(true) or nil
     if not book then return false end
-    if on == nil then on = not book[id] end
-    book[id] = on and true or nil
-    return book[id] == true
+    local prev = book[id] == true or (type(ns.db) == "table" and type(ns.db.reviewWishes) == "table" and ns.db.reviewWishes[id] == true)
+    if on == nil then on = not prev end
+    local state = on and true or false
+    book[id] = state and true or nil
+    if not state and type(ns.db) == "table" and type(ns.db.reviewWishes) == "table" and ns.db.reviewWishes[id] == true then
+        ns.db.reviewWishes[id] = nil
+    end
+    if state ~= prev and Core and Core.Tell then
+        Core.Tell("wishlist", id, state)
+    end
+    return state
 end
 
 local askOpts, sixtyOpts, otherOpts = {}, {}, {}
-local lastAnswer
 
 local function shown(result)
     local list = result.shown

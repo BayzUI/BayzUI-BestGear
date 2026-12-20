@@ -144,26 +144,26 @@ end
 Rules.specs = {
     WARRIOR = {
         { key = "WARRIOR_DPS", ko = "쌍수 분노 (딜)", en = "Dual-Wield Fury (DPS)", role = "dps", kind = "phys", tree = 2, trees = { 2 },
-          hitCaps = { "melee", "white" },
+          hitCaps = { "melee", "white" }, spellCritShare = 0.02,
           values = { str = 2.20, agi = 1.72, sta = 0.20, armor = 0.01, hit = 46.3, hitOver = 18.9, capMelee = 8,
-                     exp = 24.5, crit = 31.9, haste = 19.2 },
+                     exp = 24.5, expOver = 0, crit = 31.9, haste = 19.2 },
           dps = { main = 10.5, off = 3.6, ranged = 0.4 },
           weaponSpeed = { main = 18.5, off = -3.5 },
           weaponType = { dagger = -68, ohDagger = -21 },
           relics = {} },
         { key = "WARRIOR_TANK", ko = "방어 (탱)", en = "Protection (Tank)", role = "tank", kind = "phys", tree = 3, trees = { 3 },
-          hitCaps = { "melee" }, threatShare = 0.55,
+          hitCaps = { "melee" }, spellCritShare = 0.03, threatShare = 0.55,
           values = { str = 2.30, agi = 3.33, sta = 4.60, armor = 0.20, blockv = 2.17, def = 3.58, defOver = 1.5,
-                     block = 0.5, dodge = 30.4, parry = 32.5, hit = 38.2, capMelee = 8, exp = 93.4, expOver = 25,
+                     block = 0.5, dodge = 30.4, parry = 32.5, hit = 38.2, capMelee = 8, exp = 93.4, expOver = 56.5,
                      crit = 23.4, haste = 8.8 },
           surv = { agi = 1.95, sta = 4.50, armor = 0.20, def = 3.58, dodge = 30.4, parry = 32.5, block = 0.5, blockv = 1.60 },
           dps = { main = 5.3, off = 0, ranged = 0 },
           weaponSpeed = { main = -6.0 },
           relics = {} },
         { key = "WARRIOR_2H", ko = "양손 무기/분노 (딜)", en = "Two-Hand Arms/Fury (DPS)", role = "dps", kind = "phys", tree = 1, trees = { 1 },
-          hitCaps = { "melee" },
+          hitCaps = { "melee" }, spellCritShare = 0.03,
           values = { str = 2.20, agi = 1.84, sta = 0.20, armor = 0.01, hit = 50.8, hitOver = 0, capMelee = 8,
-                     exp = 21.3, crit = 34.0, haste = 18.6 },
+                     exp = 21.3, expOver = 0, crit = 34.0, haste = 18.6 },
           dps = { main = 15.3, off = 0, ranged = 0.4 },
           weaponSpeed = { main = 27.1 },
           weaponType = { thSword = 140, thAxePole = 70 },
@@ -171,10 +171,10 @@ Rules.specs = {
     },
     PALADIN = {
         { key = "PALADIN_RET", ko = "징벌 (딜)", en = "Retribution (DPS)", role = "dps", kind = "phys", tree = 3, trees = { 3 },
-          hitCaps = { "melee", "spell" }, spellCritShare = 0.12,
+          hitCaps = { "melee", "spell" }, spellCritShare = 0.10,
           values = { str = 2.40, agi = 1.88, ap = 1.0, sp = 1.96, school = { holy = 0.81, shadow = 0.10, fire = 0.08 },
                      pierce = 0.65, int = 1.48, sta = 0.20, hit = 42.0, spellHit = 29.0, hitOver = 8.9, capMelee = 8,
-                     exp = 53.9, crit = 37.9, haste = 24.6 },
+                     exp = 53.9, expOver = 0, crit = 37.9, haste = 24.6 },
           dps = { main = 14.1, off = 0, ranged = 0 },
           weaponSpeed = { main = 32.6 },
           relics = { 23203, 272435, 272434, 249442, 22401 } },
@@ -188,7 +188,7 @@ Rules.specs = {
           hitCaps = { "melee", "spell" }, spellCritShare = 0.17, threatShare = 0.55,
           values = { sp = 1.03, sdmg = 1.0, school = { holy = 1 }, str = 0.51, agi = 1.74, int = 0.15, intCrit = true,
                      sta = 2.80, armor = 0.11, blockv = 0.71, def = 2.88, defOver = 0.8, block = 3.9, dodge = 17.8,
-                     parry = 18.6, hit = 13.9, spellHit = 6.6, hitOver = 6.6, capMelee = 8, exp = 31.7, expOver = 12,
+                     parry = 18.6, hit = 13.9, spellHit = 6.6, hitOver = 6.6, capMelee = 8, exp = 31.7, expOver = 18.9,
                      crit = 11.3, haste = 11.0 },
           surv = { agi = 1.45, sta = 2.75, armor = 0.11, def = 2.88, dodge = 17.8, parry = 18.6, block = 3.9, blockv = 0.55 },
           dps = { main = 2.8, off = 0, ranged = 0 },
@@ -198,30 +198,30 @@ Rules.specs = {
           hitCaps = { "melee", "spell" }, spellCritShare = 0.19,
           values = { str = 2.40, agi = 1.83, ap = 1.0, sp = 2.33, school = { holy = 0.84, shadow = 0.08, fire = 0.07 },
                      pierce = 0.70, int = 1.06, sta = 0.20, hit = 38.4, spellHit = 29.0, hitOver = 5.2, capMelee = 8,
-                     exp = 48.0, crit = 40.6, haste = 24.2 },
+                     exp = 48.0, expOver = 0, crit = 40.6, haste = 24.2 },
           dps = { main = 14.2, off = 0, ranged = 0 },
           weaponSpeed = { main = 24.0 },
           relics = { 272435, 23203, 272434, 249442, 22401 } },
     },
     HUNTER = {
         { key = "HUNTER", ko = "사격/야수 (원거리)", en = "Ranged BM/MM (DPS)", role = "dps", kind = "phys", tree = 2, trees = { 1, 2 },
-          hitCaps = { "ranged" },
+          hitCaps = { "ranged" }, spellCritShare = 0.01,
           values = { agi = 3.00, int = 1.40, spi = 0.20, sta = 0.15, hit = 39.2, capMelee = 8, crit = 39.4, haste = 20.0,
-                     exp = 10.5, ranged = true },
+                     exp = 10.5, expOver = 0, ranged = true },
           dps = { main = 1.2, off = 0.5, ranged = 9.9 },
           weaponSpeed = { ranged = -2.5, rangedLevel = 8.0 },
           relics = {} },
         { key = "HUNTER_WEAVE", ko = "생존 위빙 (딜)", en = "Survival Weave (DPS)", role = "dps", kind = "phys", tree = 3, trees = { 3 },
-          hitCaps = { "ranged" },
+          hitCaps = { "ranged" }, spellCritShare = 0.04,
           values = { str = 0.85, agi = 4.75, int = 2.02, spi = 0.16, sta = 0.20, hit = 65.0, capMelee = 8, exp = 28.5,
-                     crit = 56.0, haste = 29.3, ranged = true },
+                     expOver = 0, crit = 56.0, haste = 29.3, ranged = true },
           dps = { main = 11.0, off = 0, ranged = 8.8 },
           weaponSpeed = { main = 30.8, ranged = 4.0 },
           relics = {} },
         { key = "HUNTER_MELEE", ko = "근접 생존 (딜)", en = "Melee Survival (DPS)", role = "dps", kind = "phys",
-          hitCaps = { "melee", "white" },
+          hitCaps = { "melee", "white" }, spellCritShare = 0.06,
           values = { str = 1.00, agi = 2.56, int = 1.58, sta = 0.25, hit = 59.1, hitOver = 23.4, capMelee = 8,
-                     exp = 48.3, crit = 42.6, haste = 22.2 },
+                     exp = 48.3, expOver = 0, crit = 42.6, haste = 22.2 },
           dps = { main = 11.2, off = 2.9, ranged = 0.8 },
           weaponSpeed = { main = 14.0, off = -20.6 },
           weaponType = { dagger = -84 },
@@ -229,17 +229,17 @@ Rules.specs = {
     },
     ROGUE = {
         { key = "ROGUE", ko = "전투/맹독 (딜)", en = "Combat / Venom (DPS)", role = "dps", kind = "phys", tree = 2, trees = { 2 },
-          hitCaps = { "melee", "white" }, spellCritShare = 0.08,
+          hitCaps = { "melee", "white" }, spellCritShare = 0.07,
           values = { str = 1.10, agi = 1.89, sta = 0.15, hit = 26.2, spellHit = 11.2, hitOver = 16.0, capMelee = 8,
-                     exp = 22.0, crit = 22.2, haste = 13.5 },
+                     exp = 22.0, expOver = 0, crit = 22.2, haste = 13.5 },
           dps = { main = 9.6, off = 3.4, ranged = 0.5 },
           weaponSpeed = { main = 15.8, off = -8.5 },
           weaponType = { dagger = -85, ohDagger = -18, ohAxeSword = 28 },
           relics = {} },
         { key = "ROGUE_ASSASSIN", ko = "암살/잠행 (딜)", en = "Assassination/Subtlety", role = "dps", kind = "phys", tree = 1, trees = { 1, 3 },
-          hitCaps = { "melee", "white" }, spellCritShare = 0.12,
+          hitCaps = { "melee", "white" }, spellCritShare = 0.11,
           values = { str = 1.10, agi = 2.01, sta = 0.15, hit = 31.0, spellHit = 14.2, hitOver = 18.0, capMelee = 8,
-                     exp = 25.3, crit = 26.5, haste = 13.5 },
+                     exp = 25.3, expOver = 0, crit = 26.5, haste = 13.5 },
           dps = { main = 7.5, off = 2.8, ranged = 0.5 },
           weaponSpeed = { main = 6.0, off = -5.8 },
           relics = {} },
@@ -269,7 +269,7 @@ Rules.specs = {
           hitCaps = { "melee", "spell" }, spellCritShare = 0.37,
           values = { str = 2.20, agi = 1.52, sp = 1.95, sdmg = 1.94, school = { fire = 0.38, nature = 0.52, shadow = 0.08 },
                      pierce = 4.41, int = 2.27, spi = 0.10, sta = 0.20, hit = 45.0, spellHit = 30.0, hitOver = 16.0, capMelee = 8,
-                     exp = 47.6, crit = 43.5, haste = 36.1 },
+                     exp = 47.6, expOver = 0, crit = 43.5, haste = 36.1 },
           dps = { main = 14.0, off = 0, ranged = 0 },
           weaponSpeed = { main = 22.0 },
           relics = { 272432, 22395, 272433, 228176, 263412, 263436 } },
@@ -283,7 +283,7 @@ Rules.specs = {
           hitCaps = { "melee", "spell" }, spellCritShare = 0.48,
           values = { str = 1.75, agi = 1.35, sp = 3.40, sdmg = 3.40, school = { fire = 0.58, nature = 0.35, shadow = 0.07 },
                      pierce = 4.80, int = 3.28, spi = 0.12, sta = 0.22, hit = 42.0, spellHit = 34.0, hitOver = 22.0, capMelee = 8,
-                     exp = 34.0, crit = 44.0, haste = 50.9 },
+                     exp = 34.0, expOver = 0, crit = 44.0, haste = 50.9 },
           dps = { main = 9.0, off = 0, ranged = 0 },
           weaponSpeed = { main = -10.0 },
           relics = { 272432, 22395, 272433, 228176, 263412, 263436 } },
@@ -330,15 +330,15 @@ Rules.specs = {
           dps = { main = 0, off = 0, ranged = 0, wand = 0.5 },
           relics = { 23197, 272430, 249441, 249396 } },
         { key = "DRUID_CAT", ko = "야성 (딜)", en = "Feral (DPS)", role = "dps", kind = "phys", tree = 2, trees = { 2 },
-          hitCaps = { "melee" },
+          hitCaps = { "melee" }, spellCritShare = 0,
           values = { str = 2.42, agi = 2.79, int = 0.05, spi = 0.05, sta = 0.20, hit = 22.0, capMelee = 8, exp = 22.3,
-                     crit = 30.9, haste = 12.1, feral = true },
+                     expOver = 0, crit = 30.9, haste = 12.1, feral = true },
           dps = { main = 8.7, off = 0, ranged = 0 },
           relics = { 22397, 220606, 272427, 263411 } },
         { key = "DRUID_BEAR", ko = "야성 (탱)", en = "Feral (Tank)", role = "tank", kind = "phys", tree = 2, trees = { 2 },
-          hitCaps = { "melee" }, threatShare = 0.55,
+          hitCaps = { "melee" }, spellCritShare = 0.01, threatShare = 0.55,
           values = { str = 2.20, agi = 3.19, sta = 3.35, armor = 0.25, armorItem = 0.50, def = 4.68, defOver = 1.5,
-                     dodge = 32.7, hit = 32.3, capMelee = 8, exp = 78.3, crit = 23.3, haste = 7.6, feral = true },
+                     dodge = 32.7, hit = 32.3, capMelee = 8, exp = 78.3, expOver = 46.5, crit = 23.3, haste = 7.6, feral = true },
           surv = { agi = 2.10, sta = 3.30, armor = 0.25, armorItem = 0.50, def = 4.68, dodge = 32.7 },
           dps = { main = 14.0, off = 0, ranged = 0 },
           relics = { 23198, 272428, 279251, 263435, 272427 } },
@@ -369,10 +369,41 @@ Rules.defenseTalents = {
     [20096] = { 4, 8, 12, 16, 20 },
 }
 Rules.expertiseTalents = {
-    [30919] = { 2, 4 },
+    [30919] = { 1, 2 },
 }
 Rules.penTalents = {
-    [11210] = { 5, 10 },
+    [11210] = { 8, 15 },
+}
+Rules.feralFormSpeed = { DRUID_CAT = 1.0, DRUID_BEAR = 2.5 }
+Rules.wandClasses = { PRIEST = true, MAGE = true, WARLOCK = true }
+Rules.tankNormStat = { PALADIN = "sdmg" }
+Rules.enchantStats = {
+    [2523] = { r = 3 },
+    [8057] = { r = 3 },
+    [2586] = { m = 1 },
+    [2588] = { s = 1 },
+    [7098] = { m = 2 },
+    [7614] = { m = 1, s = 1 },
+    [7617] = { m = 1, s = 1 },
+    [7625] = { m = 1, s = 1 },
+    [7627] = { m = 1, s = 1 },
+    [7630] = { m = 1, s = 1 },
+    [7631] = { m = 1, s = 1, d = 7 },
+    [7866] = { m = 3, s = 3 },
+    [923] = { d = 7 },
+    [924] = { d = 3 },
+    [925] = { d = 5 },
+    [2503] = { d = 3 },
+    [2583] = { d = 7 },
+    [2584] = { d = 7 },
+    [7616] = { d = 7 },
+    [7618] = { d = 7 },
+    [7624] = { d = 7 },
+    [7629] = { d = 7 },
+    [7633] = { d = 7 },
+    [7885] = { d = 7 },
+    [8214] = { d = 9 },
+    [8719] = { d = 4 },
 }
 Rules.racialMultipliers = {
     [1] = { spi = 1.10 },
@@ -407,22 +438,47 @@ Rules.caps = {
     defense = { boss = 440, perLevel = 5 },
 }
 
-function Rules.Caps(level, spec)
+Rules.capPresetOrder = { "raid", "plus2", "plus1", "pvp" }
+Rules.capPresets = {
+    raid = { key = "raid", ko = "레이드 (+3)", en = "Raid Boss (+3)", melee = 8, ranged = 8, spell = 17, white = 27,
+        dodge = 6.5, parry = 14, defense = 440 },
+    plus2 = { key = "plus2", ko = "던전 (+2)", en = "Dungeon (+2)", melee = 6, ranged = 6, spell = 6, white = 25,
+        dodge = 6, parry = 6, defense = 440 },
+    plus1 = { key = "plus1", ko = "정예 (+1)", en = "Target (+1)", melee = 5.5, ranged = 5.5, spell = 5, white = 24.5,
+        dodge = 5.5, parry = 5.5, defense = 440 },
+    pvp = { key = "pvp", ko = "PvP (+0)", en = "PvP (+0)", melee = 5, ranged = 5, spell = 4, white = 24,
+        dodge = 5, parry = 5, defense = 440 },
+}
+
+function Rules.Caps(level, spec, presetKey)
     local caps = Rules.caps
     level = tonumber(level) or 0
-    local boss = level >= caps.level
-    local values = type(spec) == "table" and spec.values or nil
-    local hit = boss and (values and values.capMelee or caps.hit.boss) or caps.hit.low
-    local second = hit
-    if values and spec.kind == "phys" and spec.role == "dps" and not values.ranged and not values.feral
-        and Rules.DualWield(spec.class, level) then
-        second = boss and caps.hit.dualBoss or caps.hit.dualLow
+    if level < caps.level then
+        return {
+            enforced = false,
+            preset = "leveling",
+            hit = { cap = math.huge, second = math.huge },
+            spellHit = math.huge,
+            expertise = { soft = math.huge, hard = math.huge },
+            defense = math.huge,
+        }
     end
+    local key = presetKey or (ns.db and ns.db.capPreset) or "raid"
+    local preset = Rules.capPresets[key] or Rules.capPresets.raid
+    local values = type(spec) == "table" and spec.values or nil
+    local isRanged = values and values.ranged == true
+    local isDualWieldDps = values and spec.kind == "phys" and spec.role == "dps"
+        and not isRanged and not values.feral and Rules.DualWield(spec.class, level)
+    local hitCap = isRanged and preset.ranged or preset.melee
+    local second = isDualWieldDps and preset.white or hitCap
+    local isTank = type(spec) == "table" and spec.role == "tank"
     return {
-        hit = { cap = hit, second = second },
-        spellHit = boss and caps.spellHit.boss or caps.spellHit.low,
-        expertise = { soft = caps.expertise.soft, hard = caps.expertise.hard },
-        defense = boss and caps.defense.boss or math.huge,
+        enforced = true,
+        preset = preset.key,
+        hit = { cap = hitCap, second = second },
+        spellHit = preset.spell,
+        expertise = { soft = preset.dodge, hard = isTank and preset.parry or preset.dodge },
+        defense = preset.defense,
     }
 end
 
@@ -459,6 +515,15 @@ Rules.model = {
     refSpeed = { main1h = 2.4, main2h = 3.3, off = 2.0, ranged = 2.8 },
 }
 
+local LEVEL_BRACKETS = {
+    { from = 1, upTo = 14, pctScale = 0.16, speedScale = 0.12 },
+    { from = 15, upTo = 24, pctScale = 0.28, speedScale = 0.22 },
+    { from = 25, upTo = 34, pctScale = 0.44, speedScale = 0.36 },
+    { from = 35, upTo = 44, pctScale = 0.62, speedScale = 0.55 },
+    { from = 45, upTo = 54, pctScale = 0.78, speedScale = 0.75 },
+    { from = 55, upTo = 59, pctScale = 0.88, speedScale = 0.88 },
+}
+
 function Rules.LevelAdjust(spec, level)
     level = tonumber(level) or Rules.caps.level
     if level >= 58 or type(spec) ~= "table" then return nil end
@@ -474,6 +539,41 @@ function Rules.LevelAdjust(spec, level)
     else
         return { sta = 1.05 * lv, spi = 0.60 * lv, armor = 0.025 * lv }
     end
+end
+
+function Rules.LevelBracket(spec, level)
+    local top = Rules.caps.level
+    level = tonumber(level) or top
+    local kind = (type(spec) == "table" and spec.kind) or "phys"
+    local ref = Rules.model.reference[kind] or Rules.model.reference.phys
+    if level >= top then
+        return {
+            from = top, upTo = top, pctScale = 1.0, speedScale = 1.0,
+            threatShare = (type(spec) == "table" and spec.threatShare) or 0.55,
+            staAdd = 0, intAdd = 0, spiAdd = 0, mp5Add = 0, armorAdd = 0, wandAdd = 0,
+            nominalPower = ref,
+        }
+    end
+    local picked = LEVEL_BRACKETS[1]
+    for i = 1, #LEVEL_BRACKETS do
+        if level <= LEVEL_BRACKETS[i].upTo then
+            picked = LEVEL_BRACKETS[i]
+            break
+        end
+    end
+    local adj = Rules.LevelAdjust(spec, level)
+    return {
+        from = picked.from, upTo = picked.upTo,
+        pctScale = picked.pctScale, speedScale = picked.speedScale,
+        threatShare = 0.45,
+        staAdd = adj and adj.sta or 0,
+        intAdd = adj and adj.int or 0,
+        spiAdd = adj and adj.spi or 0,
+        mp5Add = adj and adj.mp5 or 0,
+        armorAdd = adj and adj.armor or 0,
+        wandAdd = adj and adj.wand or 0,
+        nominalPower = ref * picked.pctScale,
+    }
 end
 
 Rules.margin = { pct = 0.05, abs = 0.5 }

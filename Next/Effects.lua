@@ -126,21 +126,32 @@ function Effects.StatsFor(rec, slot, profile)
     local entry = ICONIC[rec.id]
     if entry then
         local bucket
+        local offMult = 1
+        local isOff = slot == 17
         if entry.spec and entry.spec[profile.key] then
             bucket = entry.spec[profile.key]
-        elseif slot == 17 and entry.off then
+        elseif isOff and type(entry.off) == "table" and (profile.kind == "phys" or profile.role == "tank") then
             bucket = entry.off
-        elseif profile.role == "tank" and entry.tank then
-            bucket = entry.tank
-        elseif profile.kind == "heal" and entry.heal then
-            bucket = entry.heal
-        elseif profile.kind == "caster" and entry.caster then
-            bucket = entry.caster
-        elseif profile.kind == "phys" and entry.phys then
-            bucket = entry.phys
+        else
+            if profile.role == "tank" and entry.tank then
+                bucket = entry.tank
+            elseif profile.kind == "heal" and entry.heal then
+                bucket = entry.heal
+            elseif profile.kind == "caster" and entry.caster then
+                bucket = entry.caster
+            elseif profile.kind == "phys" and entry.phys then
+                bucket = entry.phys
+            end
+            if isOff then
+                if type(entry.off) == "number" then
+                    offMult = entry.off
+                elseif entry.off == nil and rec.classID == 2 and entry.scale == "dps" then
+                    offMult = 0.5
+                end
+            end
         end
         if bucket then
-            local factor = levelFactor(entry.scale, profile.level)
+            local factor = levelFactor(entry.scale, profile.level) * offMult
             if factor == 1 then return bucket end
             local scaled = {}
             for k, v in pairs(bucket) do scaled[k] = v * factor end

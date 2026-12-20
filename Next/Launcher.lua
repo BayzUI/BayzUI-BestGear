@@ -120,7 +120,7 @@ local function make()
         end
     end)
     icon:SetScript("OnDragStop", stopMoving)
-    icon:SetScript("OnHide", function(self)
+    icon:HookScript("OnHide", function(self)
         stopMoving(self)
         left(self)
     end)

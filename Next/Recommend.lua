@@ -22,159 +22,159 @@ end
 
 local ENCHANTS = {
 
-    { groups = { HEAD = true, LEGS = true }, req = 50, stats = { sp = 8, heal = 8 },
+    { groups = { HEAD = true, LEGS = true }, req = 50, itemID = 18330, stats = { sp = 8, heal = 8 },
       ko = "집중의 고서 (주문력/치유 +8)", en = "Arcanum of Focus (+8 Spell Power)", srcKo = "혈투의 전장 고서", srcEn = "Dire Maul Libram" },
-    { groups = { HEAD = true, LEGS = true }, req = 50, stats = { hastePct = 1 },
+    { groups = { HEAD = true, LEGS = true }, req = 50, itemID = 18329, stats = { hastePct = 1 },
       ko = "신속의 고서 (공격 속도 +1%)", en = "Arcanum of Rapidity (+1% Attack Speed)", srcKo = "혈투의 전장 고서", srcEn = "Dire Maul Libram" },
-    { groups = { HEAD = true, LEGS = true }, req = 50, stats = { dodgePct = 1 },
+    { groups = { HEAD = true, LEGS = true }, req = 50, itemID = 18331, stats = { dodgePct = 1 },
       ko = "보호의 고서 (회피 +1%)", en = "Arcanum of Protection (+1% Dodge)", srcKo = "혈투의 전장 고서", srcEn = "Dire Maul Libram" },
-    { groups = { HEAD = true, LEGS = true }, req = 50, stats = { str = 8 },
+    { groups = { HEAD = true, LEGS = true }, req = 50, itemID = 11645, stats = { str = 8 },
       ko = "탐식의 성서 (힘 +8)", en = "Lesser Arcanum (+8 Strength)", srcKo = "불타는 평원 성서", srcEn = "Burning Steppes Libram" },
-    { groups = { HEAD = true, LEGS = true }, req = 50, stats = { agi = 8 },
+    { groups = { HEAD = true, LEGS = true }, req = 50, itemID = 11647, stats = { agi = 8 },
       ko = "탐식의 성서 (민첩성 +8)", en = "Lesser Arcanum (+8 Agility)", srcKo = "불타는 평원 성서", srcEn = "Burning Steppes Libram" },
-    { groups = { HEAD = true, LEGS = true }, req = 50, stats = { int = 8 },
+    { groups = { HEAD = true, LEGS = true }, req = 50, itemID = 11648, stats = { int = 8 },
       ko = "탐식의 성서 (지능 +8)", en = "Lesser Arcanum (+8 Intellect)", srcKo = "불타는 평원 성서", srcEn = "Burning Steppes Libram" },
-    { groups = { HEAD = true, LEGS = true }, req = 50, stats = { sta = 10 },
+    { groups = { HEAD = true, LEGS = true }, req = 50, itemID = 11642, stats = { sta = 10 },
       ko = "체력의 성서 (생명력 +150)", en = "Lesser Arcanum (+150 HP)", srcKo = "불타는 평원 성서", srcEn = "Burning Steppes Libram" },
-    { groups = { HEAD = true, LEGS = true }, req = 50, stats = { armor = 125 },
+    { groups = { HEAD = true, LEGS = true }, req = 50, itemID = 11644, stats = { armor = 125 },
       ko = "끈기의 성서 (방어도 +125)", en = "Lesser Arcanum (+125 Armor)", srcKo = "불타는 평원 성서", srcEn = "Burning Steppes Libram" },
 
-    { groups = { SHOULDER = true }, req = 55, stats = { sp = 5, ap = 5, sta = 3 },
+    { groups = { SHOULDER = true }, req = 55, itemID = 18182, stats = { sp = 5, ap = 5, sta = 3 },
       ko = "여명의 오색 어깨보호대 (모든 저항 +5)", en = "Chromatic Mantle of the Dawn (+5 All Res)", srcKo = "은빛여명회 평판", srcEn = "Argent Dawn Rep" },
 
-    { groups = { CLOAK = true }, skill = 300, stats = { agi = 5 },
+    { groups = { CLOAK = true }, skill = 300, spellID = 1219587, stats = { agi = 5 },
       ko = "망토 마법부여 - 민첩성 (+5)", en = "Enchant Cloak - Agility (+5)", srcKo = "마법부여 300 (상인 도안)", srcEn = "Enchanting 300" },
-    { groups = { CLOAK = true }, skill = 225, stats = { agi = 3 },
+    { groups = { CLOAK = true }, skill = 225, spellID = 13882, stats = { agi = 3 },
       ko = "망토 마법부여 - 하급 민첩성 (+3)", en = "Enchant Cloak - Lesser Agility (+3)", srcKo = "마법부여 225", srcEn = "Enchanting 225" },
-    { groups = { CLOAK = true }, skill = 285, stats = { armor = 70 },
+    { groups = { CLOAK = true }, skill = 285, spellID = 20015, stats = { armor = 70 },
       ko = "망토 마법부여 - 최상급 보호 (방어도 +70)", en = "Enchant Cloak - Superior Defense (+70 Armor)", srcKo = "마법부여 285", srcEn = "Enchanting 285" },
-    { groups = { CLOAK = true }, skill = 205, stats = { armor = 60 },
+    { groups = { CLOAK = true }, skill = 205, spellID = 13746, stats = { armor = 60 },
       ko = "망토 마법부여 - 상급 보호 (방어도 +60)", en = "Enchant Cloak - Greater Defense (+60 Armor)", srcKo = "마법부여 205", srcEn = "Enchanting 205" },
-    { groups = { CLOAK = true }, skill = 265, stats = { sta = 5, spi = 4 },
+    { groups = { CLOAK = true }, skill = 265, spellID = 20014, stats = { sta = 5, spi = 4 },
       ko = "망토 마법부여 - 상급 저항 (모든 저항 +5)", en = "Enchant Cloak - Greater Resistance (+5 All Res)", srcKo = "마법부여 265", srcEn = "Enchanting 265" },
 
-    { groups = { CHEST = true }, skill = 300, stats = { str = 4, agi = 4, sta = 4, int = 4, spi = 4 },
+    { groups = { CHEST = true }, skill = 300, spellID = 20025, stats = { str = 4, agi = 4, sta = 4, int = 4, spi = 4 },
       ko = "가슴보호구 마법부여 - 상급 능력치 (모든 능력치 +4)", en = "Enchant Chest - Greater Stats (+4 All)", srcKo = "마법부여 300", srcEn = "Enchanting 300" },
-    { groups = { CHEST = true }, skill = 245, stats = { str = 3, agi = 3, sta = 3, int = 3, spi = 3 },
+    { groups = { CHEST = true }, skill = 245, spellID = 13941, stats = { str = 3, agi = 3, sta = 3, int = 3, spi = 3 },
       ko = "가슴보호구 마법부여 - 능력치 (모든 능력치 +3)", en = "Enchant Chest - Stats (+3 All)", srcKo = "마법부여 245", srcEn = "Enchanting 245" },
-    { groups = { CHEST = true }, skill = 275, stats = { sta = 10 },
+    { groups = { CHEST = true }, skill = 275, spellID = 20026, stats = { sta = 10 },
       ko = "가슴보호구 마법부여 - 일급 체력 (+10)", en = "Enchant Chest - Major Stamina (+10)", srcKo = "마법부여 275", srcEn = "Enchanting 275" },
-    { groups = { CHEST = true }, skill = 290, stats = { int = 10 },
+    { groups = { CHEST = true }, skill = 290, spellID = 20028, stats = { int = 10 },
       ko = "가슴보호구 마법부여 - 일급 지능 (+10)", en = "Enchant Chest - Major Intellect (+10)", srcKo = "마법부여 290", srcEn = "Enchanting 290" },
-    { groups = { CHEST = true }, skill = 150, stats = { str = 1, agi = 1, sta = 1, int = 1, spi = 1 },
+    { groups = { CHEST = true }, skill = 150, spellID = 13626, stats = { str = 1, agi = 1, sta = 1, int = 1, spi = 1 },
       ko = "가슴보호구 마법부여 - 최하급 능력치 (모든 능력치 +1)", en = "Enchant Chest - Minor Stats (+1 All)", srcKo = "마법부여 150", srcEn = "Enchanting 150" },
 
-    { groups = { WRIST = true }, skill = 300, stats = { sp = 16, heal = 16 },
+    { groups = { WRIST = true }, skill = 300, spellID = 1220624, stats = { sp = 16, heal = 16 },
       ko = "손목보호구 마법부여 - 상급 주문력 (+16)", en = "Enchant Bracer - Greater Spellpower (+16)", srcKo = "마법부여 300 (상인 도안)", srcEn = "Enchanting 300" },
-    { groups = { WRIST = true }, skill = 300, stats = { heal = 24, sp = 8 },
+    { groups = { WRIST = true }, skill = 300, spellID = 23802, stats = { heal = 24, sp = 8 },
       ko = "손목보호구 마법부여 - 치유 강화 (+24)", en = "Enchant Bracer - Healing Power (+24)", srcKo = "마법부여 300 (은빛여명회)", srcEn = "Enchanting 300 (Argent Dawn)" },
-    { groups = { WRIST = true }, skill = 295, stats = { str = 9 },
+    { groups = { WRIST = true }, skill = 295, spellID = 20010, stats = { str = 9 },
       ko = "손목보호구 마법부여 - 최상급 힘 (+9)", en = "Enchant Bracer - Superior Strength (+9)", srcKo = "마법부여 295", srcEn = "Enchanting 295" },
-    { groups = { WRIST = true }, skill = 295, stats = { agi = 9 },
+    { groups = { WRIST = true }, skill = 295, spellID = 1248599, stats = { agi = 9 },
       ko = "손목보호구 마법부여 - 최상급 민첩성 (+9)", en = "Enchant Bracer - Superior Agility (+9)", srcKo = "마법부여 295", srcEn = "Enchanting 295" },
-    { groups = { WRIST = true }, skill = 300, stats = { sta = 9 },
+    { groups = { WRIST = true }, skill = 300, spellID = 20011, stats = { sta = 9 },
       ko = "손목보호구 마법부여 - 최상급 체력 (+9)", en = "Enchant Bracer - Superior Stamina (+9)", srcKo = "마법부여 300", srcEn = "Enchanting 300" },
-    { groups = { WRIST = true }, skill = 290, stats = { mp5 = 4 },
+    { groups = { WRIST = true }, skill = 290, spellID = 23801, stats = { mp5 = 4 },
       ko = "손목보호구 마법부여 - 마나 회복 (5초당 4)", en = "Enchant Bracer - Mana Regeneration (4 mp5)", srcKo = "마법부여 290 (은빛여명회)", srcEn = "Enchanting 290" },
-    { groups = { WRIST = true }, skill = 235, stats = { defSkill = 7 },
+    { groups = { WRIST = true }, skill = 235, spellID = 13931, stats = { defSkill = 7 },
       ko = "손목보호구 마법부여 - 회피 (방어 숙련 +7)", en = "Enchant Bracer - Deflection (+7 Defense)", srcKo = "마법부여 235", srcEn = "Enchanting 235" },
-    { groups = { WRIST = true }, skill = 180, stats = { str = 5 },
+    { groups = { WRIST = true }, skill = 180, spellID = 13661, stats = { str = 5 },
       ko = "손목보호구 마법부여 - 힘 (+5)", en = "Enchant Bracer - Strength (+5)", srcKo = "마법부여 180", srcEn = "Enchanting 180" },
-    { groups = { WRIST = true }, skill = 190, stats = { agi = 5 },
+    { groups = { WRIST = true }, skill = 190, spellID = 1248497, stats = { agi = 5 },
       ko = "손목보호구 마법부여 - 민첩성 (+5)", en = "Enchant Bracer - Agility (+5)", srcKo = "마법부여 190", srcEn = "Enchanting 190" },
-    { groups = { WRIST = true }, skill = 210, stats = { int = 5 },
+    { groups = { WRIST = true }, skill = 210, spellID = 13822, stats = { int = 5 },
       ko = "손목보호구 마법부여 - 지능 (+5)", en = "Enchant Bracer - Intellect (+5)", srcKo = "마법부여 210", srcEn = "Enchanting 210" },
 
-    { groups = { HAND = true }, skill = 270, stats = { agi = 10 },
+    { groups = { HAND = true }, skill = 270, spellID = 20012, stats = { agi = 10 },
       ko = "장갑 마법부여 - 상급 민첩성 (+10)", en = "Enchant Gloves - Greater Agility (+10)", srcKo = "마법부여 270", srcEn = "Enchanting 270" },
-    { groups = { HAND = true }, skill = 295, stats = { str = 10 },
+    { groups = { HAND = true }, skill = 295, spellID = 20013, stats = { str = 10 },
       ko = "장갑 마법부여 - 상급 힘 (+10)", en = "Enchant Gloves - Greater Strength (+10)", srcKo = "마법부여 295", srcEn = "Enchanting 295" },
-    { groups = { HAND = true }, skill = 300, stats = { spHoly = 20 },
+    { groups = { HAND = true }, skill = 300, spellID = 1213622, stats = { spHoly = 20 },
       ko = "장갑 마법부여 - 신성 강화 (신성 주문력 +20)", en = "Enchant Gloves - Holy Power (+20)", srcKo = "마법부여 300 (상인 도안)", srcEn = "Enchanting 300" },
-    { groups = { HAND = true }, skill = 300, stats = { spArcane = 20 },
+    { groups = { HAND = true }, skill = 300, spellID = 1213626, stats = { spArcane = 20 },
       ko = "장갑 마법부여 - 비전 강화 (비전 주문력 +20)", en = "Enchant Gloves - Arcane Power (+20)", srcKo = "마법부여 300 (상인 도안)", srcEn = "Enchanting 300" },
-    { groups = { HAND = true }, skill = 250, stats = { hastePct = 1 },
+    { groups = { HAND = true }, skill = 250, spellID = 13948, stats = { hastePct = 1 },
       ko = "장갑 마법부여 - 최하급 신속 (가속 +1%)", en = "Enchant Gloves - Minor Haste (+1% Haste)", srcKo = "마법부여 250", srcEn = "Enchanting 250" },
-    { groups = { HAND = true }, skill = 210, stats = { agi = 7 },
+    { groups = { HAND = true }, skill = 210, spellID = 13815, stats = { agi = 7 },
       ko = "장갑 마법부여 - 민첩성 (+7)", en = "Enchant Gloves - Agility (+7)", srcKo = "마법부여 210", srcEn = "Enchanting 210" },
-    { groups = { HAND = true }, skill = 225, stats = { str = 7 },
+    { groups = { HAND = true }, skill = 225, spellID = 13887, stats = { str = 7 },
       ko = "장갑 마법부여 - 힘 (+7)", en = "Enchant Gloves - Strength (+7)", srcKo = "마법부여 225", srcEn = "Enchanting 225" },
 
-    { groups = { FEET = true }, skill = 295, stats = { agi = 7 },
+    { groups = { FEET = true }, skill = 295, spellID = 20023, stats = { agi = 7 },
       ko = "장화 마법부여 - 상급 민첩성 (+7)", en = "Enchant Boots - Greater Agility (+7)", srcKo = "마법부여 295", srcEn = "Enchanting 295" },
-    { groups = { FEET = true }, skill = 260, stats = { sta = 7 },
+    { groups = { FEET = true }, skill = 260, spellID = 20020, stats = { sta = 7 },
       ko = "장화 마법부여 - 상급 체력 (+7)", en = "Enchant Boots - Greater Stamina (+7)", srcKo = "마법부여 260", srcEn = "Enchanting 260" },
-    { groups = { FEET = true }, skill = 275, stats = { spi = 5 },
+    { groups = { FEET = true }, skill = 275, spellID = 20024, stats = { spi = 5 },
       ko = "장화 마법부여 - 정신력 (+5)", en = "Enchant Boots - Spirit (+5)", srcKo = "마법부여 275", srcEn = "Enchanting 275" },
-    { groups = { FEET = true }, skill = 225, stats = { sta = 2 },
+    { groups = { FEET = true }, skill = 225, spellID = 13890, stats = { sta = 2 },
       ko = "장화 마법부여 - 최하급 속도 (이동 속도 증가)", en = "Enchant Boots - Minor Speed", srcKo = "마법부여 225", srcEn = "Enchanting 225" },
-    { groups = { FEET = true }, skill = 235, stats = { agi = 5 },
+    { groups = { FEET = true }, skill = 235, spellID = 13935, stats = { agi = 5 },
       ko = "장화 마법부여 - 민첩성 (+5)", en = "Enchant Boots - Agility (+5)", srcKo = "마법부여 235", srcEn = "Enchanting 235" },
 
-    { groups = { CHEST = true, HAND = true, LEGS = true, FEET = true }, req = 40, stats = { sta = 5, armor = 40 },
+    { groups = { CHEST = true, HAND = true, LEGS = true, FEET = true }, req = 40, spellID = 19058, itemID = 15564, stats = { sta = 5, armor = 40 },
       ko = "튼튼한 방어구 키트 (체력 +5, 방어도 +40)", en = "Rugged Armor Kit (+5 Sta, +40 Armor)", srcKo = "가죽세공 225", srcEn = "Leatherworking 225" },
-    { groups = { CHEST = true, HAND = true, LEGS = true, FEET = true }, req = 30, stats = { sta = 4, armor = 32 },
+    { groups = { CHEST = true, HAND = true, LEGS = true, FEET = true }, req = 30, spellID = 10487, itemID = 8173, stats = { sta = 4, armor = 32 },
       ko = "두꺼운 방어구 키트 (체력 +4, 방어도 +32)", en = "Thick Armor Kit (+4 Sta, +32 Armor)", srcKo = "가죽세공 175", srcEn = "Leatherworking 175" },
-    { groups = { CHEST = true, HAND = true, LEGS = true, FEET = true }, req = 20, stats = { sta = 3, armor = 24 },
+    { groups = { CHEST = true, HAND = true, LEGS = true, FEET = true }, req = 20, spellID = 3780, itemID = 4265, stats = { sta = 3, armor = 24 },
       ko = "질긴 방어구 키트 (체력 +3, 방어도 +24)", en = "Heavy Armor Kit (+3 Sta, +24 Armor)", srcKo = "가죽세공 125", srcEn = "Leatherworking 125" },
 
-    { groups = { MAIN1H = true, MAIN2H = true }, skill = 300, stats = { str = 28, ap = 10 },
+    { groups = { MAIN1H = true, MAIN2H = true }, skill = 300, spellID = 20034, stats = { str = 28, ap = 10 },
       ko = "무기 마법부여 - 성전사 (발동 힘 +100 / 치유)", en = "Enchant Weapon - Crusader", srcKo = "마법부여 300", srcEn = "Enchanting 300" },
-    { groups = { MAIN1H = true, MAIN2H = true }, skill = 300, stats = { sp = 30, heal = 30 },
+    { groups = { MAIN1H = true, MAIN2H = true }, skill = 300, spellID = 22749, stats = { sp = 30, heal = 30 },
       ko = "무기 마법부여 - 주문 강화 (주문력 +30)", en = "Enchant Weapon - Spell Power (+30)", srcKo = "마법부여 300", srcEn = "Enchanting 300" },
-    { groups = { MAIN2H = true }, skill = 300, stats = { sp = 65, heal = 65 },
+    { groups = { MAIN2H = true }, skill = 300, spellID = 1219580, stats = { sp = 65, heal = 65 },
       ko = "양손 무기 마법부여 - 주문 작렬 (주문력 +65)", en = "Enchant 2H Weapon - Spellblasting (+65)", srcKo = "마법부여 300 (상인 도안)", srcEn = "Enchanting 300" },
-    { groups = { MAIN2H = true }, skill = 300, stats = { heal = 100, sp = 34 },
+    { groups = { MAIN2H = true }, skill = 300, spellID = 1248636, stats = { heal = 100, sp = 34 },
       ko = "양손 무기 마법부여 - 강력한 치유 (치유 +100 / 주문력 +34)", en = "Enchant 2H Weapon - Mighty Healing (+100)", srcKo = "마법부여 300 (상인 도안)", srcEn = "Enchanting 300" },
-    { groups = { MAIN2H = true }, skill = 290, stats = { agi = 25 },
+    { groups = { MAIN2H = true }, skill = 290, spellID = 27837, stats = { agi = 25 },
       ko = "양손 무기 마법부여 - 민첩성 (+25)", en = "Enchant 2H Weapon - Agility (+25)", srcKo = "마법부여 290 (나무구렁)", srcEn = "Enchanting 290 (Timbermaw)" },
-    { groups = { MAIN2H = true }, skill = 295, stats = { wpndmg = 9 },
+    { groups = { MAIN2H = true }, skill = 295, spellID = 20030, stats = { wpndmg = 9 },
       ko = "양손 무기 마법부여 - 최상급 충격 (무기 공격력 +9)", en = "Enchant 2H Weapon - Superior Impact (+9)", srcKo = "마법부여 295", srcEn = "Enchanting 295" },
-    { groups = { MAIN2H = true }, req = 23, stats = { hastePct = 3 },
+    { groups = { MAIN2H = true }, req = 23, spellID = 7222, itemID = 6043, stats = { hastePct = 3 },
       ko = "무기 평형추 (근접 공격 속도 +3%)", en = "Weapon Counterweight (+3% Attack Speed)", srcKo = "대장기술 140", srcEn = "Blacksmithing 140" },
-    { groups = { MAIN1H = true }, skill = 290, stats = { agi = 15 },
+    { groups = { MAIN1H = true }, skill = 290, spellID = 23800, stats = { agi = 15 },
       ko = "무기 마법부여 - 민첩성 (+15)", en = "Enchant Weapon - Agility (+15)", srcKo = "마법부여 290 (나무구렁)", srcEn = "Enchanting 290 (Timbermaw)" },
-    { groups = { MAIN1H = true }, skill = 290, stats = { str = 15 },
+    { groups = { MAIN1H = true }, skill = 290, spellID = 23799, stats = { str = 15 },
       ko = "무기 마법부여 - 힘 (+15)", en = "Enchant Weapon - Strength (+15)", srcKo = "마법부여 290 (토륨 대장조합)", srcEn = "Enchanting 290 (Thorium)" },
-    { groups = { MAIN1H = true }, skill = 300, stats = { wpndmg = 5 },
+    { groups = { MAIN1H = true }, skill = 300, spellID = 20031, stats = { wpndmg = 5 },
       ko = "무기 마법부여 - 최상급 공격력 (무기 공격력 +5)", en = "Enchant Weapon - Superior Striking (+5)", srcKo = "마법부여 300", srcEn = "Enchanting 300" },
-    { groups = { MAIN1H = true, MAIN2H = true }, skill = 300, stats = { int = 22 },
+    { groups = { MAIN1H = true, MAIN2H = true }, skill = 300, spellID = 23804, stats = { int = 22 },
       ko = "무기 마법부여 - 강력한 지능 (+22)", en = "Enchant Weapon - Mighty Intellect (+22)", srcKo = "마법부여 300 (토륨 대장조합)", srcEn = "Enchanting 300" },
-    { groups = { MAIN1H = true, MAIN2H = true }, skill = 300, stats = { spi = 22 },
+    { groups = { MAIN1H = true, MAIN2H = true }, skill = 300, spellID = 23803, stats = { spi = 22 },
       ko = "무기 마법부여 - 강력한 정신력 (+22)", en = "Enchant Weapon - Mighty Spirit (+22)", srcKo = "마법부여 300 (토륨 대장조합)", srcEn = "Enchanting 300" },
-    { groups = { MAIN1H = true, MAIN2H = true }, skill = 265, stats = { ap = 22 },
+    { groups = { MAIN1H = true, MAIN2H = true }, skill = 265, spellID = 13898, stats = { ap = 22 },
       ko = "무기 마법부여 - 불타는 무기 (화염 추가 피해)", en = "Enchant Weapon - Fiery Weapon", srcKo = "마법부여 265", srcEn = "Enchanting 265" },
 
-    { groups = { OFF = true }, hand = "SHIELD", skill = 300, stats = { sta = 12 },
+    { groups = { OFF = true }, hand = "SHIELD", skill = 300, spellID = 1219581, stats = { sta = 12 },
       ko = "방패 마법부여 - 뛰어난 체력 (+12)", en = "Enchant Shield - Excellent Stamina (+12)", srcKo = "마법부여 300 (퀘스트 도안)", srcEn = "Enchanting 300" },
-    { groups = { OFF = true }, hand = "SHIELD", skill = 300, stats = { critPct = 1 },
+    { groups = { OFF = true }, hand = "SHIELD", skill = 300, spellID = 1220623, stats = { critPct = 1 },
       ko = "방패 마법부여 - 치명타 (+1%)", en = "Enchant Shield - Critical Strike (+1%)", srcKo = "마법부여 300 (퀘스트 도안)", srcEn = "Enchanting 300" },
-    { groups = { OFF = true }, hand = "SHIELD", skill = 265, stats = { sta = 9 },
+    { groups = { OFF = true }, hand = "SHIELD", skill = 265, spellID = 20017, stats = { sta = 9 },
       ko = "방패 마법부여 - 상급 체력 (+9)", en = "Enchant Shield - Greater Stamina (+9)", srcKo = "마법부여 265", srcEn = "Enchanting 265" },
-    { groups = { OFF = true }, hand = "SHIELD", skill = 280, stats = { spi = 9 },
+    { groups = { OFF = true }, hand = "SHIELD", skill = 280, spellID = 20016, stats = { spi = 9 },
       ko = "방패 마법부여 - 최상급 정신력 (+9)", en = "Enchant Shield - Superior Spirit (+9)", srcKo = "마법부여 280", srcEn = "Enchanting 280" },
-    { groups = { OFF = true }, hand = "SHIELD", skill = 195, stats = { blockPct = 2 },
+    { groups = { OFF = true }, hand = "SHIELD", skill = 195, spellID = 13689, stats = { blockPct = 2 },
       ko = "방패 마법부여 - 하급 방어 (방패 막기 +2%)", en = "Enchant Shield - Lesser Block (+2%)", srcKo = "마법부여 195", srcEn = "Enchanting 195" },
-    { groups = { OFF = true }, hand = "SHIELD", req = 45, stats = { blockValue = 12, ap = 8 },
+    { groups = { OFF = true }, hand = "SHIELD", req = 45, spellID = 16651, itemID = 12645, stats = { blockValue = 12, ap = 8 },
       ko = "토륨 방패 스파이크 (막기 시 20~30 피해)", en = "Thorium Shield Spike (20-30 Dmg)", srcKo = "대장기술 250", srcEn = "Blacksmithing 250" },
-    { groups = { OFF = true }, hand = "HOLDABLE", skill = 300, stats = { int = 9 },
+    { groups = { OFF = true }, hand = "HOLDABLE", skill = 300, spellID = 1219577, stats = { int = 9 },
       ko = "보조장비 마법부여 - 최상급 지능 (+9)", en = "Enchant Off-Hand - Superior Intellect (+9)", srcKo = "마법부여 300 (퀘스트 도안)", srcEn = "Enchanting 300" },
-    { groups = { OFF = true }, hand = "HOLDABLE", skill = 300, stats = { spi = 12 },
+    { groups = { OFF = true }, hand = "HOLDABLE", skill = 300, spellID = 1219578, stats = { spi = 12 },
       ko = "보조장비 마법부여 - 뛰어난 정신력 (+12)", en = "Enchant Off-Hand - Excellent Spirit (+12)", srcKo = "마법부여 300 (퀘스트 도안)", srcEn = "Enchanting 300" },
-    { groups = { OFF = true }, hand = "HOLDABLE", skill = 300, stats = { int = 6, spi = 5 },
+    { groups = { OFF = true }, hand = "HOLDABLE", skill = 300, spellID = 1219579, stats = { int = 6, spi = 5 },
       ko = "보조장비 마법부여 - 지혜 (지능 +6, 정신력 +5)", en = "Enchant Off-Hand - Wisdom (+6 Int, +5 Spi)", srcKo = "마법부여 300 (상인 도안)", srcEn = "Enchanting 300" },
-    { groups = { OFF = true }, hand = "WEAPON", skill = 290, stats = { agi = 15 },
+    { groups = { OFF = true }, hand = "WEAPON", skill = 290, spellID = 23800, stats = { agi = 15 },
       ko = "보조 무기 마법부여 - 민첩성 (+15)", en = "Enchant Off-Hand Weapon - Agility (+15)", srcKo = "마법부여 290", srcEn = "Enchanting 290" },
-    { groups = { OFF = true }, hand = "WEAPON", skill = 300, stats = { str = 18, ap = 6 },
+    { groups = { OFF = true }, hand = "WEAPON", skill = 300, spellID = 20034, stats = { str = 18, ap = 6 },
       ko = "보조 무기 마법부여 - 성전사", en = "Enchant Off-Hand Weapon - Crusader", srcKo = "마법부여 300", srcEn = "Enchanting 300" },
 
-    { groups = { RANGED = true }, hand = "SCOPED", req = 40, stats = { wpndmg = 7 },
+    { groups = { RANGED = true }, hand = "SCOPED", req = 40, spellID = 12620, itemID = 10548, stats = { wpndmg = 7 },
       ko = "저격용 조준경 (원거리 공격력 +7)", en = "Sniper Scope (+7 Ranged Damage)", srcKo = "기계공학 240", srcEn = "Engineering 240" },
-    { groups = { RANGED = true }, hand = "SCOPED", req = 50, stats = { hitPct = 3 },
+    { groups = { RANGED = true }, hand = "SCOPED", req = 50, spellID = 22793, itemID = 18283, stats = { hitPct = 3 },
       ko = "초정밀 조준경 (원거리 적중 +3%)", en = "Accurascope (+3% Ranged Hit)", srcKo = "기계공학 300", srcEn = "Engineering 300" },
-    { groups = { RANGED = true }, hand = "SCOPED", req = 30, stats = { wpndmg = 5 },
+    { groups = { RANGED = true }, hand = "SCOPED", req = 30, spellID = 12597, itemID = 10546, stats = { wpndmg = 5 },
       ko = "초정밀 사격 조준경 (원거리 공격력 +5)", en = "Deadly Scope (+5 Ranged Damage)", srcKo = "기계공학 210", srcEn = "Engineering 210" },
-    { groups = { RANGED = true }, hand = "SCOPED", req = 20, stats = { wpndmg = 3 },
+    { groups = { RANGED = true }, hand = "SCOPED", req = 20, spellID = 3979, itemID = 4407, stats = { wpndmg = 3 },
       ko = "정밀한 조준경 (원거리 공격력 +3)", en = "Accurate Scope (+3 Ranged Damage)", srcKo = "기계공학 180", srcEn = "Engineering 180" },
 }
 
@@ -259,6 +259,8 @@ function Recommend.EnchantsFor(class, specIndex, groupKey, rec, level)
                     list[#list + 1] = {
                         name = ns.T(e.ko, e.en),
                         source = ns.T(e.srcKo, e.srcEn),
+                        spellID = e.spellID,
+                        itemID = e.itemID,
                         score = pts,
                         minLv = minLv,
                     }
@@ -482,10 +484,12 @@ function Recommend.EquipBest()
                 foundBag, foundSlot = s.bag, s.slot
             else
                 local last = tonumber(rawget(_G, "NUM_BAG_SLOTS")) or 4
+                local getSlots = (C_Container and C_Container.GetContainerNumSlots) or GetContainerNumSlots
+                local getLink = (C_Container and C_Container.GetContainerItemLink) or GetContainerItemLink
                 for b = 0, last do
-                    local sz = C_Container.GetContainerNumSlots(b) or 0
+                    local sz = (type(getSlots) == "function" and getSlots(b)) or 0
                     for sl = 1, sz do
-                        local lk = C_Container.GetContainerItemLink(b, sl)
+                        local lk = type(getLink) == "function" and getLink(b, sl) or nil
                         if lk and tonumber(match(lk, "item:(%d+)")) == s.id and isSlotBound(b, sl) then
                             foundBag, foundSlot = b, sl
                             break
@@ -527,6 +531,57 @@ function Recommend.EquipBest()
         end
     end)
     return true
+end
+
+local SLOT_TO_GROUP = {
+    [1] = "HEAD",
+    [3] = "SHOULDER",
+    [5] = "CHEST",
+    [7] = "LEGS",
+    [8] = "FEET",
+    [9] = "WRIST",
+    [10] = "HAND",
+    [15] = "CLOAK",
+    [16] = "MAIN1H",
+    [17] = "OFF",
+    [18] = "RANGED",
+}
+
+function Recommend.ForSlot(slotID, specIndex)
+    slotID = Core.Num(slotID)
+    local groupKey = slotID and SLOT_TO_GROUP[slotID] or nil
+    if not groupKey then return nil end
+    local class = ns.viewClass or (ns.player and ns.player.class)
+    if not class and type(UnitClass) == "function" then
+        local ok, _, cf = pcall(UnitClass, "player")
+        if ok and type(cf) == "string" then class = cf end
+    end
+    if not class then return nil end
+    local spec = Core.Num(specIndex) or (ns.Score and ns.Score.Active and ns.Score.Active()) or 1
+    local level = (ns.player and Core.Num(ns.player.level)) or 60
+    local rec
+    if ns.Outfit and type(ns.Outfit.Worn) == "function" then
+        local ok, worn = pcall(ns.Outfit.Worn)
+        if ok and type(worn) == "table" and type(worn.items) == "table" then
+            rec = worn.items[slotID]
+        end
+    end
+    if slotID == 16 then
+        if rec and rec.equipLoc == "INVTYPE_2HWEAPON" then
+            groupKey = "MAIN2H"
+        elseif not rec and ns.Rules and ns.Rules.classes and ns.Rules.classes[class] then
+            local rule = ns.Rules.classes[class]
+            if not rule.shield and not rule.dualWield then groupKey = "MAIN2H" end
+        end
+    end
+    local list = Recommend.EnchantsFor(class, spec, groupKey, rec, level)
+    local top = type(list) == "table" and list[1] or nil
+    if not top then return nil end
+    return { name = top.name, spellID = top.spellID, itemID = top.itemID }
+end
+
+function ns.GetRecommendedEnchant(slotID)
+    return Recommend.ForSlot(slotID)
 end
 
 function ns:GetTopUpgradeRecommendations(maxCount, specIndex)

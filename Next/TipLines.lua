@@ -468,7 +468,7 @@ end
 Core.Ready(function()
     if not (ns.Sources and ns.Rules and ns.Outfit) then return end
     wired = true
-    for _, topic in pairs({ "sources", "ranking", "filters", "language", "catalog", "class-view", "spec", "level" }) do
+    for _, topic in pairs({ "sources", "ranking", "filters", "language", "catalog", "class-view", "spec", "score", "level" }) do
         Core.Listen(topic, changed)
     end
     Core.Listen("tooltip", function(_, key)

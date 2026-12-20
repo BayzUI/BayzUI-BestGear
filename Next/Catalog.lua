@@ -12,7 +12,7 @@ local Catalog = {}
 ns.Catalog = Catalog
 
 Catalog.maxLevel = 60
-Catalog.cacheLimit = 2000
+Catalog.cacheLimit = 4000
 
 local JOB = "catalog"
 
@@ -84,6 +84,7 @@ end
 local state = "idle"
 local info = {}
 local lists = {}
+local reqById = {}
 local counts
 local done, planned, failures = 0, 0, 0
 local late = {}
@@ -223,6 +224,12 @@ local function reqOf(id)
     return text and tonumber(match(text, "^(%d+)")) or 0
 end
 
+function Catalog.ReqOf(id)
+    local req = reqById[id]
+    if req ~= nil then return req end
+    return reqOf(id)
+end
+
 local function build(job)
     local sources = ns.Sources
     local frames, seen, began = 1, GetTime(), GetTime()
@@ -233,6 +240,11 @@ local function build(job)
             seen = now
             frames = frames + 1
         end
+    end
+    local stepCount = 0
+    local function restStep()
+        stepCount = stepCount + 1
+        if stepCount % 32 == 0 then rest() end
     end
 
     local facts = ns.GearFacts
@@ -248,7 +260,7 @@ local function build(job)
     local tables = sources and sources.Tables() or {}
     planned = planned + #tables
 
-    local found, keys = {}, {}
+    local found, foundReq, keys = {}, {}, {}
     local passed = {}
     local skipped = { unused = 0, level = 0, slot = 0, notGear = 0, unknown = 0, range = 0 }
     local total, sourced, noFacts = 0, 0, 0
@@ -262,6 +274,7 @@ local function build(job)
             skipped.range = skipped.range + 1
         else
             found[id] = of[1].index * 4 + flags
+            foundReq[id] = req
             for i = 1, #of do
                 local list = keys[of[i].index]
                 list[#list + 1] = req * KEY + id
@@ -301,7 +314,7 @@ local function build(job)
                 else
                     place(id, INV_LOC[tonumber(invText)], req, 0)
                 end
-                rest()
+                restStep()
             end
         end
         done = done + 1
@@ -320,7 +333,7 @@ local function build(job)
                     look(id, SOURCED)
                 end
             end
-            rest()
+            restStep()
         end
         done = done + 1
     end
@@ -329,7 +342,7 @@ local function build(job)
         for i = 1, type(list) == "table" and #list or 0 do
             local id = list[i]
             if type(id) == "number" and not found[id] and not passed[id] then look(id, 0) end
-            rest()
+            restStep()
         end
     end
     lookAll(ns.ItemSources and ns.ItemSources.items)
@@ -370,7 +383,7 @@ local function build(job)
         rest()
     end
 
-    info, lists = found, made
+    info, lists, reqById = found, made, foundReq
     forgetEntries()
     counts = { total = total, sourced = sourced, unsourced = total - sourced, noFacts = noFacts, groups = perGroup,
         skipped = skipped, frames = frames, seconds = GetTime() - began }
@@ -423,6 +436,7 @@ function Catalog.Add(id)
     local of = loc and Rules.GroupsOf(loc)
     if not of then return false end
     info[id] = of[1].index * 4 + flags
+    reqById[id] = req
     for i = 1, #of do
         local key = of[i].key
         local list = lists[key]
@@ -435,7 +449,7 @@ function Catalog.Add(id)
         while lo <= hi do
             local mid = floor((lo + hi) / 2)
             local other = list[mid]
-            local otherReq = reqOf(other)
+            local otherReq = Catalog.ReqOf(other)
             if otherReq < req or (otherReq == req and other < id) then lo = mid + 1 else hi = mid - 1 end
         end
         insert(list, lo, id)

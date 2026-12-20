@@ -403,6 +403,99 @@ local questsOf = {}
 local sharedQuests = {}
 local placeOfCreature = {}
 
+local SHARED_GEAR_MAPS = {
+    [33] = { name = "그림자송곳니 성채" }, [34] = { name = "스톰윈드 지하감옥" },
+    [36] = { name = "죽음의 폐광" }, [43] = { name = "통곡의 동굴" },
+    [47] = { name = "가시덩굴 우리" }, [48] = { name = "검은심연의 나락" },
+    [70] = { name = "울다만" }, [90] = { name = "놈리건" },
+    [109] = { name = "가라앉은 사원" }, [129] = { name = "가시덩굴 구릉" },
+    [189] = { name = "붉은십자군 수도원" }, [209] = { name = "줄파락" },
+    [229] = { name = "검은바위 첨탑" }, [230] = { name = "검은바위 나락" },
+    [249] = { name = "오닉시아의 둥지" }, [289] = { name = "스칼로맨스" },
+    [309] = { name = "줄구룹" }, [329] = { name = "스트라솔름" },
+    [349] = { name = "마라우돈" }, [389] = { name = "성난불길 협곡" },
+    [409] = { name = "화산 심장부" }, [429] = { name = "혈투의 전장" },
+    [469] = { name = "검은날개 둥지" }, [509] = { name = "안퀴라즈 폐허" },
+    [531] = { name = "안퀴라즈 사원" }, [533] = { name = "낙스라마스" },
+    [2959] = { name = "달라란" }, [2970] = { name = "가라앉은 도시" },
+    [2974] = { name = "검은아귀 요새" }, [2981] = { name = "하이잘 정상" },
+    [2994] = { name = "알카즈 감옥" }, [2998] = { name = "발굴 현장: 저습지" },
+    [2999] = { name = "로데론의 폐허" }, [3001] = { name = "구체자의 정원" },
+    [3039] = { name = "크롤도크 보루" }, [3052] = { name = "지하 심굴" },
+    [3065] = { name = "영주의 전당" },
+}
+local sharedGearMounted, sharedGearPending = false, false
+local englishOf
+
+local function mountSharedGear(m)
+    if sharedGearMounted then return true end
+    if type(m) ~= "table" or type(m.gearDrops) ~= "table" then return false end
+    ns.GearDB = {
+        version = m.gearVersion,
+        sources = m.gearDrops,
+        crafting = m.gearCrafting,
+        known = m.gearKnown,
+        maps = SHARED_GEAR_MAPS,
+    }
+    ns.CraftData = { craft = m.craft, info = m.craftInfo, names = m.craftNames }
+    ns.ForeverExtra = {
+        version = m.foreverVersion,
+        drops = m.foreverDrops,
+        quests = m.foreverQuests,
+        vendors = m.foreverVendors,
+        craft = m.foreverCraft,
+    }
+    ns.DungeonData = { drops = m.bossDrops, quests = m.dungeonQuests }
+    ns.WorldData = { drops = m.worldDrops, vendors = m.worldVendors, quests = m.worldQuests }
+    ns.ItemSources = m.guide
+    ns.NamesKO = m.namesKO
+    ns.QUESTS = m.questRewards
+    sharedGearMounted, sharedGearPending = true, false
+    dungeonNames, englishOf = nil, nil
+    return true
+end
+
+local function ensureSharedGear()
+    if not ns._sharedGearData or sharedGearMounted then return true end
+    local D = rawget(_G, "BayzUI_Data")
+    if type(D) ~= "table" or D.formatVersion ~= 2 or type(D.Load) ~= "function" then
+        ns._sharedGearData = nil
+        return true
+    end
+    local m = type(D.Peek) == "function" and D.Peek("Gear") or nil
+    if m and mountSharedGear(m) then return true end
+    if sharedGearPending then return false end
+    sharedGearPending = true
+    local sync = true
+    local ok = pcall(D.Load, "Gear", function(_, loaded)
+        sharedGearPending = false
+        if loaded then
+            local mod = type(D.Peek) == "function" and D.Peek("Gear") or nil
+            if mod and mountSharedGear(mod) then
+                if not sync then
+                    ready = false
+                    Sources.Forget()
+                    Sources.Prepare()
+                    Core.Tell("sources")
+                end
+                return
+            end
+        end
+        ns._sharedGearData = nil
+        if not sync then
+            Sources.Prepare()
+        end
+    end)
+    sync = false
+    if not ok then
+        sharedGearPending = false
+        ns._sharedGearData = nil
+        return true
+    end
+    return sharedGearMounted
+end
+Sources.EnsureData = ensureSharedGear
+
 local function add(rows, kinds, id, inst, boss, kind, skill, row)
     kinds[kind] = true
     local creature, map, quest = row.creature, row.map, row.qid
@@ -925,11 +1018,15 @@ function Sources.Ready() return ready end
 
 function Sources.Prepare()
     if ready then return true end
+    if ns._sharedGearData and not sharedGearMounted then
+        if not ensureSharedGear() then return false end
+    end
     if not Core.Busy(JOB) then Core.Job(JOB, prepare, SLOW) end
     return false
 end
 
 function Sources.Tables()
+    if ns._sharedGearData and not sharedGearMounted then ensureSharedGear() end
     local out, n = {}, 0
     local function take(t)
         if type(t) == "table" then
@@ -1196,8 +1293,8 @@ Text.LOADING = LOADING
 
 local function hasHigh(text) return find(text, "[\128-\255]") ~= nil end
 
-local englishOf
 local function englishName(name)
+    if ns._sharedGearData and not sharedGearMounted then ensureSharedGear() end
     local known = PLACE_EN[name]
     if known then return known end
     if not englishOf then
@@ -1219,6 +1316,7 @@ local function englishName(name)
 end
 
 local function koreanOf(name, part)
+    if ns._sharedGearData and not sharedGearMounted then ensureSharedGear() end
     local names = ns.NamesKO
     local found = type(names) == "table" and type(names[part]) == "table" and names[part][name] or nil
     if found then return found end
@@ -1614,6 +1712,7 @@ end
 local function itemName(id)
     local name = _G.BayzUICatalogV1 and _G.BayzUICatalogV1.name(id)
     if name then return name end
+    if ns._sharedGearData and not sharedGearMounted then ensureSharedGear() end
     local names = ns.CraftData and ns.CraftData.names
     local pair = type(names) == "table" and names[id] or nil
     if type(pair) == "table" then
@@ -1624,6 +1723,7 @@ local function itemName(id)
 end
 
 function Text.CraftLines(id)
+    if ns._sharedGearData and not sharedGearMounted then ensureSharedGear() end
     local all = ns.CraftData and ns.CraftData.info
     local info = type(all) == "table" and all[id] or nil
     if type(info) ~= "table" then return nil end

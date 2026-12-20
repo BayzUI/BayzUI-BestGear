@@ -711,20 +711,66 @@ local function build(win, _, body)
     win.lines.frame:SetPoint("TOPLEFT", side, "TOPLEFT", 3, -40)
     win.lines.frame:SetPoint("BOTTOMRIGHT", side, "BOTTOMRIGHT", -3, 3)
 
-    win.best = W.Button(body, { text = { "모두 BiS", "All BiS" }, width = 110, height = 24, tone = "green",
+    win.best = W.Button(body, { text = { "모두 BiS", "All BiS" }, width = 88, height = 24, tone = "green",
         onClick = function()
             state.auto, state.queue = true, nil
             refreshNow()
         end })
     win.best:SetPoint("BOTTOMLEFT", body, "BOTTOMLEFT", 0, 0)
-    win.now = W.Button(body, { text = { "지금 장비", "Current gear" }, width = 110, height = 24,
+    win.now = W.Button(body, { text = { "지금 장비", "Current gear" }, width = 88, height = 24,
         onClick = function()
             state.auto, state.chosen, state.queue = false, {}, nil
             refreshNow()
         end })
     win.now:SetPoint("LEFT", win.best, "RIGHT", 6, 0)
+    win.equipOwned = W.Button(body, { text = { "보유 장비 착용", "Equip owned" }, width = 112, height = 24, tone = "gold",
+        onClick = function()
+            if Core.InCombat() then
+                if _G.DEFAULT_CHAT_FRAME then
+                    _G.DEFAULT_CHAT_FRAME:AddMessage("|cffF1BD57BayzUI - Best Gear|r: "
+                        .. ns.T("전투 중에는 장비를 교체할 수 없습니다.", "Cannot equip gear in combat."))
+                end
+                return
+            end
+            if ns.Recommend and type(ns.Recommend.EquipBest) == "function" then
+                ns.Recommend.EquipBest()
+            end
+        end,
+        tip = { "가방에 있는 귀속 업그레이드 장비를 전투 외 상태에서 착용합니다.",
+            "Equips soulbound upgrades from your bags out of combat." } })
+    win.equipOwned:SetPoint("LEFT", win.now, "RIGHT", 6, 0)
+    win.wishMissing = W.Button(body, { text = { "미보유 BiS 위시 추가", "Wish missing BiS" }, width = 138, height = 24, tone = "blue",
+        onClick = function()
+            if not (ns.Compare and type(ns.Compare.SetWish) == "function") then return end
+            local list = slotItems()
+            local added = 0
+            for i = 1, #list do
+                local it = list[i]
+                if it.picked and it.id then
+                    local owned = ns.Outfit and ns.Outfit.Wears and ns.Outfit.Wears(it.id)
+                    if not owned and C_Item and type(C_Item.GetItemCount) == "function" then
+                        local ok, n = pcall(C_Item.GetItemCount, it.id, true)
+                        if ok and type(n) == "number" and n > 0 then owned = true end
+                    end
+                    local already = ns.Compare.IsWish and ns.Compare.IsWish(it.id)
+                    if not owned and not already then
+                        ns.Compare.SetWish(it.id, true)
+                        added = added + 1
+                    end
+                end
+            end
+            if _G.DEFAULT_CHAT_FRAME then
+                _G.DEFAULT_CHAT_FRAME:AddMessage("|cffF1BD57BayzUI - Best Gear|r: "
+                    .. (added > 0
+                        and ns.F("미보유 BiS %d개를 위시리스트에 추가했습니다.", "Added %d unowned BiS item(s) to Wish List.", added)
+                        or ns.T("추가할 미보유 BiS 장비가 없습니다.", "No new unowned BiS items to add.")))
+            end
+        end,
+        tip = { "현재 미리보기에서 보유하지 않은 BiS 장비를 한 번에 위시리스트에 추가합니다.",
+            "Adds all unowned previewed BiS items to your Wish List at once." } })
+    win.wishMissing:SetPoint("LEFT", win.equipOwned, "RIGHT", 6, 0)
     win.note = label(body, "GameFontDisableSmall")
-    win.note:SetPoint("LEFT", win.now, "RIGHT", 10, 0)
+    win.note:SetPoint("LEFT", win.wishMissing, "RIGHT", 10, 0)
     win.note:SetPoint("RIGHT", body, "RIGHT", 0, 0)
 end
 

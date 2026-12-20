@@ -102,6 +102,9 @@ local OTHER_LABELS = {
     dpsMain = { ko = "주무기 초당 공격력", en = "Main-hand DPS" },
     dpsOff = { ko = "보조 무기 초당 공격력", en = "Off-hand DPS" },
     dpsRanged = { ko = "원거리 무기 초당 공격력", en = "Ranged weapon DPS" },
+    speed = { ko = "무기 속도", en = "Weapon speed" },
+    weaponType = { ko = "무기 종류", en = "Weapon type" },
+    effects = { ko = "발동·사용 효과", en = "Proc / Use effects" },
 }
 local keyRows = {}
 for i = 1, #Stats.Keys do keyRows[Stats.Keys[i].key] = Stats.Keys[i] end
@@ -518,8 +521,8 @@ function Stats.Kept()
     if type(box) ~= "table" then return 0,0,0 end
     return tonumber(box.n) or 0, tonumber(box.q) or 0, tonumber(box.m) or 0
 end
-local links = Stats.NewCache(96)
-local cache, serial = Stats.NewCache(384), 0
+local links = Stats.NewCache(256)
+local cache, serial = Stats.NewCache(2048), 0
 function Stats.Held() return cache.size(),cache.limit end
 function Stats.Epoch(id)
     local row = cache.get(id)

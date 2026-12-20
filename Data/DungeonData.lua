@@ -1,4 +1,7 @@
 local _, ns = ...
+local _D = _G.BayzUI_Data; if type(_D) == "table" and _D.formatVersion == 2 and type(_D.CanLoad) == "function" and _D.CanLoad("Gear") then ns._sharedGearData = true; return end
+local _raw = [===[
+local ns = ...
 ns.DungeonData = {
     drops = {
         [932] = { {inst="그림자송곳니 성채", boss="Fel Steed", npc=3864}, {inst="그림자송곳니 성채", boss="Shadow Charger", npc=3865} },
@@ -743,3 +746,27 @@ ns.DungeonData = {
         [280805] = { {qid=95697, title="달라지는 입맛", titleEn="Changing Tastes", lvl=0} },
     },
 }
+]===]
+if type(ns) == "table" then
+    local function load()
+        if not _raw then return ns.DungeonData end
+        local s = _raw
+        _raw = nil
+        assert(loadstring(s, "BestGear:DungeonData"))(ns)
+        return ns.DungeonData
+    end
+    ns._localGearLoaders = ns._localGearLoaders or {}
+    ns._localGearLoaders.DungeonData = load
+    ns.DungeonData = setmetatable({}, {
+        __index = function(_, k)
+            local t = load()
+            return type(t) == "table" and t[k] or nil
+        end,
+        __newindex = function(_, k, v)
+            local t = load()
+            if type(t) == "table" then t[k] = v end
+        end,
+    })
+else
+    assert(loadstring(_raw, "BestGear:DungeonData"))(ns)
+end

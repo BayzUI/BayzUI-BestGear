@@ -10,16 +10,17 @@ local Window = {}
 ns.Window = Window
 
 local W
+local mapFinder, findOnMap
 
 local TITLE = "BayzUI - Best Gear"
 local NAME = "BayzUIBestGearFrame"
 local WIDTH, HEIGHT, MIN_HEIGHT, MAX_HEIGHT = 1000, 604, 320, 1000
 local LEFT_W, MID_W = 236, 392
-local TOP, FOOT = 76, 18
+local TOP, FOOT = 84, 18
 local GROUP_ROW, ITEM_ROW, LINE_ROW = 38, 41, 20
 local MAX_SPECS, MAX_OPTIONS = 4, 3
 local NO_STATE = { complete = false, pending = 0, building = false, stale = false }
-local TOPICS = { "ranking", "outfit", "filters", "spec", "level", "class-view", "catalog", "item", "sources" }
+local TOPICS = { "ranking", "outfit", "filters", "spec", "score", "level", "class-view", "catalog", "item", "sources", "wishlist" }
 
 local TONES = {
     plain = { 1, 1, 1 }, dim = { 0.62, 0.62, 0.62 }, good = { 0.35, 0.9, 0.4 }, bad = { 1, 0.42, 0.36 },
@@ -37,6 +38,10 @@ local state = {
     want = false,
     asked = false,
     greeted = false,
+    bagRev = 0,
+    wishRev = 0,
+    openRev = 0,
+    detailRev = 0,
 }
 
 local function put(owner, name, text)
@@ -235,11 +240,184 @@ local function hitSentence(class, spec, option)
     local values = rule and rule.values
     if type(values) ~= "table" or type(option.hit) ~= "number" or type(option.cap) ~= "number" then return nil end
     if option.cap == huge or option.cap ~= option.cap then return nil end
-    if values.hit then return ns.F("적중 %.1f%% / 상한 %d%%", "Hit %.1f%% / cap %d%%", option.hit, option.cap) end
+    local capStr = (option.cap == floor(option.cap)) and format("%d", option.cap) or format("%.1f", option.cap)
+    if values.hit then return ns.F("적중 %.1f%% / 상한 %s%%", "Hit %.1f%% / cap %s%%", option.hit, capStr) end
     if values.spellHit then
-        return ns.F("주문 적중 %.1f%% / 상한 %d%%", "Spell hit %.1f%% / cap %d%%", option.hit, option.cap)
+        return ns.F("주문 적중 %.1f%% / 상한 %s%%", "Spell hit %.1f%% / cap %s%%", option.hit, capStr)
     end
     return nil
+end
+
+local function sayNotice(msg, r, g, b)
+    if _G.DEFAULT_CHAT_FRAME then
+        _G.DEFAULT_CHAT_FRAME:AddMessage("|cffF1BD57BayzUI - Best Gear|r: " .. tostring(msg))
+    end
+    if _G.UIErrorsFrame and r then
+        _G.UIErrorsFrame:AddMessage(tostring(msg), r, g, b)
+    end
+end
+
+local function itemDisplayName(id, link)
+    if type(link) == "string" then
+        local n = link:match("%[(.-)%]")
+        if n and n ~= "" then return n end
+    end
+    if id and C_Item and type(C_Item.GetItemNameByID) == "function" then
+        local ok, n = pcall(C_Item.GetItemNameByID, id)
+        if ok and type(n) == "string" and n ~= "" then return n end
+    end
+    if id and ns.Stats and type(ns.Stats.Brief) == "function" then
+        local n = ns.Stats.Brief(id)
+        if type(n) == "string" and n ~= "" then return n end
+    end
+    return id and ("#" .. tostring(id)) or ""
+end
+
+local function searchAuction(query)
+    if type(query) ~= "string" or query == "" then return false end
+    if ns.Forever and type(ns.Forever.SearchAuctionHouse) == "function" and ns.Forever.SearchAuctionHouse(query) then
+        return true
+    end
+    sayNotice(ns.T("경매장을 먼저 여세요.", "Open the Auction House first."), 1, 0.82, 0.2)
+    return false
+end
+
+local function addItemToCart(id, name)
+    if not id then return false end
+    local bags = rawget(_G, "BayzUI_BagsAPI")
+    if type(bags) == "table" and type(bags.AddToAuctionCart) == "function" then
+        local ok, n = pcall(bags.AddToAuctionCart, { { itemID = id, name = name, count = 1, source = "BayzUI-BestGear" } })
+        if ok and (tonumber(n) or 0) > 0 then
+            sayNotice(ns.F("장바구니에 담았습니다: %s", "Added to Auction Cart: %s", name or ("#" .. tostring(id))), 0.45, 0.92, 0.55)
+            return true
+        end
+    end
+    sayNotice(ns.T("BayzUI - Bags 애드온이 필요합니다.", "Install or enable BayzUI - Bags."), 1, 0.82, 0.2)
+    return false
+end
+
+local function openCraftForItem(id)
+    if not id then return false end
+    if ns.Forever and type(ns.Forever.OpenCraftRecipe) == "function" then
+        return ns.Forever.OpenCraftRecipe(id)
+    end
+    local prof = rawget(_G, "BayzUI_ProfessionsAPI")
+    if type(prof) == "table" and type(prof.OpenRecipeForItem) == "function" then
+        local ok, opened = pcall(prof.OpenRecipeForItem, id, true)
+        return ok and opened ~= false
+    end
+    sayNotice(ns.T("BayzUI - Professions 애드온이 필요합니다.", "Install or enable BayzUI - Professions."), 1, 0.82, 0.2)
+    return false
+end
+
+local MAP_TO_GF_KEY = {
+    [33] = "sfk", [34] = "stocks", [36] = "dm", [43] = "wc", [47] = "rfk", [48] = "bfd",
+    [70] = "ulda", [90] = "gnomer", [109] = "st", [129] = "rfd", [189] = "sm", [209] = "zf",
+    [229] = "lbrs", [230] = "brd", [249] = "onyxia", [289] = "scholo", [329] = "strat",
+    [349] = "mara", [389] = "rfc", [429] = "dmaul",
+    [2959] = "dala", [2970] = "drowned", [2974] = "blackmaw", [2981] = "hyjal-summit",
+    [2994] = "alcaz", [2998] = "excav", [2999] = "rol", [3001] = "shaper",
+    [3039] = "krol", [3052] = "barrow-deeps", [3065] = "thanes",
+}
+local INST_TO_GF_KEY = {
+    ["지하 심굴"] = "barrow-deeps", ["지하굴"] = "barrow-deeps",
+    ["The Barrow Deeps"] = "barrow-deeps", ["Barrow Deeps"] = "barrow-deeps",
+    ["하이잘 정상"] = "hyjal-summit", ["Hyjal Summit"] = "hyjal-summit",
+    ["검은심연의 나락"] = "bfd", ["가라앉은 사원"] = "st", ["검은바위 첨탑"] = "lbrs",
+}
+
+local function groupFinder()
+    local gf = rawget(_G, "BayzUI_GroupFinderAPI")
+    return type(gf) == "table" and type(gf.OpenForDungeon) == "function"
+end
+
+local function openPartyFinder(key, name)
+    local gf = rawget(_G, "BayzUI_GroupFinderAPI")
+    if type(gf) == "table" and type(gf.OpenForDungeon) == "function" then
+        local ok = pcall(gf.OpenForDungeon, key, name)
+        if ok then return true end
+    end
+    sayNotice(ns.T("BayzUI - Group Finder 애드온이 필요합니다.", "Install or enable BayzUI - Group Finder."), 1, 0.82, 0.2)
+    return false
+end
+
+local function isEnchantOnCurrent(e, option)
+    local oldEnch = option and (option.oldEnchant or option.offEnchant) or nil
+    if type(oldEnch) ~= "string" or oldEnch == "" then return false end
+    local lowOld = oldEnch:lower()
+    if e.enchantID and option and option.old then
+        for i = 1, #option.old do
+            if option.old[i].enchantID == e.enchantID then return true end
+        end
+    end
+    local eName = (e.name or ""):lower()
+    local shortEn = eName:match("%-%s*(.+)$") or eName
+    shortEn = shortEn:gsub("%s*%b()%s*", " "):gsub("^%s+", ""):gsub("%s+$", "")
+    if shortEn ~= "" and lowOld:find(shortEn, 1, true) then return true end
+    return false
+end
+
+local function isItemOwnedNow(id)
+    if not id then return false end
+    if ns.Outfit and type(ns.Outfit.Wears) == "function" and ns.Outfit.Wears(id) then return true end
+    if C_Item and type(C_Item.GetItemCount) == "function" then
+        local ok, n = pcall(C_Item.GetItemCount, id, true)
+        if ok and type(n) == "number" and n > 0 then return true end
+    elseif type(GetItemCount) == "function" then
+        local ok, n = pcall(GetItemCount, id, true)
+        if ok and type(n) == "number" and n > 0 then return true end
+    end
+    return false
+end
+
+local ENCHANT_SLOT_IDS = { 1, 3, 5, 7, 8, 9, 10, 15, 16, 17, 18 }
+local SLOT_LABELS_SHORT = {
+    [1] = { "머리", "Head" }, [3] = { "어깨", "Shoulders" }, [5] = { "가슴", "Chest" },
+    [7] = { "다리", "Legs" }, [8] = { "발", "Feet" }, [9] = { "손목", "Wrists" },
+    [10] = { "손", "Hands" }, [15] = { "등", "Back" }, [16] = { "주무기", "Main hand" },
+    [17] = { "보조", "Off hand" }, [18] = { "원거리", "Ranged" },
+}
+
+local function missingEnchantsInfo(spec)
+    local missing = {}
+    if not (ns.Recommend and type(ns.Recommend.ForSlot) == "function" and type(GetInventoryItemLink) == "function") then
+        return 0, missing
+    end
+    for i = 1, #ENCHANT_SLOT_IDS do
+        local slotID = ENCHANT_SLOT_IDS[i]
+        local okL, link = pcall(GetInventoryItemLink, "player", slotID)
+        if okL and type(link) == "string" and link ~= "" then
+            local rec = ns.Recommend.ForSlot(slotID, spec)
+            if rec then
+                local enchStr = link:match("item:%d+:(%d*)")
+                local enchID = tonumber(enchStr) or 0
+                if enchID <= 0 then
+                    local sl = SLOT_LABELS_SHORT[slotID]
+                    missing[#missing + 1] = (sl and ns.T(sl[1], sl[2]) or ("#" .. slotID)) .. " → " .. (rec.name or "")
+                end
+            end
+        end
+    end
+    return #missing, missing
+end
+
+local PRESET_SHORT = { raid = "+3", plus2 = "+2", plus1 = "+1", pvp = "PvP" }
+local function cycleCapPreset()
+    local order = ns.Rules and ns.Rules.capPresetOrder or { "raid", "plus2", "plus1", "pvp" }
+    local cur = (ns.db and ns.db.capPreset) or order[1]
+    local nextKey = order[1]
+    for i = 1, #order do
+        if order[i] == cur then
+            nextKey = order[(i % #order) + 1]
+            break
+        end
+    end
+    if ns.Options and type(ns.Options.SetCapPreset) == "function" then
+        ns.Options.SetCapPreset(nextKey)
+    elseif ns.Forever and type(ns.Forever.SetCapPreset) == "function" then
+        ns.Forever.SetCapPreset(nextKey)
+    end
+    if window then window:RefreshNow() end
 end
 
 local function detail(row, st, class, spec, classView, optionKey)
@@ -403,12 +581,40 @@ local function detail(row, st, class, spec, classView, optionKey)
             head("#enchants", "추천 마법부여", "Recommended enchants")
             for i = 1, #enchants do
                 local e = enchants[i]
+                local applied = (not classView) and isEnchantOnCurrent(e, option) or false
+                local statusBadge = applied
+                    and ("|cff56c896[" .. ns.T("적용됨", "Applied") .. "]|r ")
+                    or (not classView and ("|cffffb34d[" .. ns.T("미적용", "Missing") .. "]|r ") or "")
+                local profAPI = rawget(_G, "BayzUI_ProfessionsAPI")
+                local canCraft = false
+                if e.itemID and type(profAPI) == "table" and type(profAPI.CanCraftItem) == "function" then
+                    local okCraft, craftRes = pcall(profAPI.CanCraftItem, e.itemID)
+                    canCraft = okCraft and craftRes ~= nil and craftRes ~= false
+                end
+                local actions = {}
+                if canCraft then
+                    actions[#actions + 1] = {
+                        text = { "제작", "Craft" }, width = 44, tone = "gold",
+                        tip = ns.T("전문기술 제작법 열기", "Open crafting recipe"),
+                        run = function() openCraftForItem(e.itemID) end,
+                    }
+                end
+                actions[#actions + 1] = {
+                    text = { "경매", "AH" }, width = 42, tone = "steel",
+                    tip = ns.T("열려 있는 경매장에서 마법부여 검색", "Search this enchant in the open AH"),
+                    run = function()
+                        local q = (e.name or ""):gsub("%s*%b()%s*", " "):gsub("^%s+", ""):gsub("%s+$", "")
+                        searchAuction(q ~= "" and q or e.name)
+                    end,
+                }
+                local oldTip = (not applied and (option.oldEnchant or option.offEnchant))
+                    and ("\n" .. ns.F("현재: %s", "Current: %s", option.oldEnchant or option.offEnchant)) or ""
                 add({
                     key = "ench:" .. i,
-                    left = e.name .. "  |cff9aa8b6(" .. e.source .. ")|r",
-                    right = gain(e.score),
-                    rightTone = "good",
-                    tip = e.name .. "\n" .. e.source,
+                    left = statusBadge .. e.name .. "  |cff9aa8b6(" .. gain(e.score) .. ")|r",
+                    tone = applied and "good" or "plain",
+                    actions = actions,
+                    tip = e.name .. "\n" .. e.source .. oldTip,
                     title = ns.T("추천 마법부여", "Recommended enchant"),
                 })
             end
@@ -425,8 +631,50 @@ local function detail(row, st, class, spec, classView, optionKey)
             if source.kind ~= "unknown" and Sources.Open(source, id) then
                 shownRows = shownRows + 1
                 local words = Sources.Text.Detailed(source)
-                add({ key = "src:" .. i, left = words, tip = words, source = source, map = source.kind ~= "craft",
-                    id = id, link = row.link })
+                local actions
+                if source.kind == "craft" then
+                    actions = {
+                        {
+                            text = { "제작법 열기", "Open recipe" }, width = 76, tone = "gold",
+                            tip = ns.T("BayzUI - Professions에서 제작법 열기", "Open recipe in BayzUI - Professions"),
+                            run = function() openCraftForItem(id) end,
+                        },
+                    }
+                else
+                    local explicitInst = source.kind == "dungeon" or source.kind == "raid"
+                        or source.dungeon or source.instance
+                    local instType = (not explicitInst and source.kind == "drop" and not source.worldDrop
+                        and type(Sources.InstanceType) == "function") and Sources.InstanceType(source) or nil
+                    local dropInst = (instType == "party" or instType == "raid")
+                        and type(source.inst) == "string" and source.inst ~= "" and source.inst ~= "?"
+                    if explicitInst or (dropInst and groupFinder()) then
+                        local dgKey = source.key or (source.map and MAP_TO_GF_KEY[source.map])
+                            or (source.inst and INST_TO_GF_KEY[source.inst])
+                            or source.instance or source.dungeon or source.inst
+                        local dgName = (Sources.Text and type(Sources.Text.Place) == "function" and Sources.Text.Place(source))
+                            or source.dungeon or source.instance or source.inst or source.zone
+                        actions = {
+                            {
+                                text = { "파티 찾기", "Find party" }, width = 66, tone = "blue",
+                                tip = ns.T("BayzUI - Group Finder에서 파티 찾기", "Open BayzUI - Group Finder"),
+                                run = function() openPartyFinder(dgKey, dgName) end,
+                            },
+                        }
+                        if mapFinder() then
+                            actions[#actions + 1] = {
+                                text = { "지도", "Map" }, width = 44, tone = "gold",
+                                tip = ns.T("지도에서 획득처 찾기", "Find source on map"),
+                                run = function() findOnMap(id, { source }, row.link) end,
+                            }
+                        end
+                    end
+                end
+                add({
+                    key = "src:" .. i, left = words, tip = words, source = source,
+                    map = (actions == nil) and (source.kind ~= "craft"),
+                    actions = actions,
+                    id = id, link = row.link,
+                })
                 if source.kind == "craft" then
                     local more = Sources.Text.CraftLines(id)
                     for j = 1, #(more or {}) do
@@ -443,6 +691,36 @@ local function detail(row, st, class, spec, classView, optionKey)
             add({ key = "src:none", left = Sources.Text.Compact(nil, id), tone = "dim" })
         end
     end
+    if ns.Forever and type(ns.Forever.FormatMarketPriceBadge) == "function" then
+        local priceText, _, priceSrc = ns.Forever.FormatMarketPriceBadge(id, rec, rows, false)
+        if priceText then
+            local isComm = (priceSrc == "community")
+            local lbl = isComm and ns.T("경매장 시세 (공유)", "AH Price (Community)") or ns.T("경매장 시세", "AH Price")
+            local tipText = isComm
+                and ns.T("로컬 경매장 스캔이 없어 BayzUI 커뮤니티 공유 시세를 표시합니다.",
+                    "Showing BayzUI community shared AH price (no local AH scan).")
+                or ns.T("로컬 경매장 스캔 기준 시세입니다.", "Based on your local AH scan.")
+            local iName = itemDisplayName(id, row.link)
+            add({
+                key = "price:" .. id,
+                left = lbl .. ": |cffffd35f" .. priceText .. "|r",
+                actions = {
+                    {
+                        text = { "경매 검색", "AH" }, width = 58, tone = "gold",
+                        tip = ns.T("열려 있는 경매장에서 검색", "Search in the open Auction House"),
+                        run = function() searchAuction(iName) end,
+                    },
+                    {
+                        text = { "장바구니", "Cart" }, width = 56, tone = "steel",
+                        tip = ns.T("BayzUI - Bags 장바구니에 담기", "Add to BayzUI - Bags Auction Cart"),
+                        run = function() addItemToCart(id, iName) end,
+                    },
+                },
+                title = lbl,
+                tip = tipText,
+            })
+        end
+    end
     return lines, result, option
 end
 
@@ -450,11 +728,11 @@ local function refreshNow()
     if window then window:RefreshNow() end
 end
 
-local function mapFinder()
+mapFinder = function()
     return type(ns.OpenInMapFinder) == "function"
 end
 
-local function findOnMap(id, rows, link)
+findOnMap = function(id, rows, link)
     if not mapFinder() then return false end
     if not rows then rows = ns.Sources.Of(id) end
     Core.Call(ns.OpenInMapFinder, ns, id, { src = rows or {} }, link)
@@ -855,6 +1133,12 @@ local function candidateDraw(row, item, index)
     put(row, "req", req > 0 and ns.F("요구 %d", "Req. %d", req) or ns.T("요구 없음", "No level req."))
     tone(row, "req", (item.future or item.ready == false) and "warn" or "dim")
     local source = ns.Sources.Text.Compact(item.source, item.id)
+    if ns.Forever and type(ns.Forever.FormatMarketPriceBadge) == "function" then
+        local badgeTxt = ns.Forever.FormatMarketPriceBadge(item.id, item, item.source and { item.source } or nil, true)
+        if badgeTxt then
+            source = (source and source ~= "" and (source .. " · ") or "") .. badgeTxt
+        end
+    end
     put(row, "source", source)
     if source and row.source.IsTruncated and row.source:IsTruncated() then
 
@@ -895,6 +1179,12 @@ local function lineCreate(row)
     row.meter = fill(row, "BACKGROUND", 1, .27, .83, .56, .18)
     row.meter:SetPoint("RIGHT", row, "RIGHT", -5, 0)
     row.meter:SetHeight(15)
+    row.actBtns = {}
+    for i = 1, 2 do
+        local b = W.Button(row, { text = "", width = 56, height = 16, tone = "steel" })
+        b:Hide()
+        row.actBtns[i] = b
+    end
 end
 
 local function lineDraw(row, line, index)
@@ -917,16 +1207,42 @@ local function lineDraw(row, line, index)
     end
     put(row, "left", line.left or "")
     tone(row, "left", line.head and "gold" or line.tone or "plain")
+    local acts = line.actions
+    local rightUsed = 0
+    for i = 1, 2 do
+        local b = row.actBtns and row.actBtns[i]
+        local spec = acts and acts[i] or nil
+        if b then
+            if spec then
+                b:SetWidth(spec.width or 56)
+                b:ClearAllPoints()
+                b:SetPoint("RIGHT", row, "RIGHT", -(4 + rightUsed), 0)
+                rightUsed = rightUsed + (spec.width or 56) + 4
+                b:SetLabel(spec.text[1], spec.text[2])
+                b._tipText = spec.tip
+                b:SetScript("OnClick", function() if spec.run then spec.run() end end)
+                b:SetScript("OnEnter", function(self)
+                    if self._tipText then W.Tip(self, nil, self._tipText, "ANCHOR_LEFT") end
+                end)
+                b:SetScript("OnLeave", W.HideTip)
+                b:Show()
+            else
+                b:Hide()
+            end
+        end
+    end
     local right, rightTone = line.right, line.rightTone
-    if line.map and mapFinder() then right, rightTone = ns.T("지도에서 찾기", "Find on map"), "gold" end
+    if not acts and line.map and mapFinder() then right, rightTone = ns.T("지도에서 찾기", "Find on map"), "gold" end
+    if acts then right = nil end
     put(row, "right", right or "")
     tone(row, "right", rightTone or "plain")
-    local wide, offset = (right or "") == "", icon and 27 or 9
-    if row.wide ~= wide or row.inset ~= offset then
-        row.wide, row.inset = wide, offset
+    local rightPad = acts and (rightUsed + 8) or ((right or "") == "" and 8 or 104)
+    local offset = icon and 27 or 9
+    if row.rightPad ~= rightPad or row.inset ~= offset then
+        row.rightPad, row.inset = rightPad, offset
         row.left:ClearAllPoints()
         row.left:SetPoint("LEFT", row, "LEFT", offset, 0)
-        row.left:SetPoint("RIGHT", row, "RIGHT", wide and -8 or -104, 0)
+        row.left:SetPoint("RIGHT", row, "RIGHT", -rightPad, 0)
     end
 end
 
@@ -1076,6 +1392,43 @@ local function build(win, frame, body)
     win.note = text(body, "GameFontDisableSmall")
     win.note:SetPoint("TOPLEFT", body, "TOPLEFT", 0, -58)
     win.note:SetPoint("TOPRIGHT", body, "TOPRIGHT", 0, -58)
+    win.note:Hide()
+
+    local kpiStrip = CreateFrame("Frame", nil, body)
+    kpiStrip:SetPoint("TOPLEFT", body, "TOPLEFT", 0, -56)
+    kpiStrip:SetPoint("TOPRIGHT", body, "TOPRIGHT", 0, -56)
+    kpiStrip:SetHeight(22)
+    win.kpiStrip = kpiStrip
+    local kpiDefs = {
+        { "kpiScore", "gold", false, function() openOther("Criteria", "Toggle") end,
+            { "현재 특성의 착용 장비 총점입니다. 클릭하면 계산 기준을 봅니다.", "Total equipped gear score for the active spec. Click to view criteria." } },
+        { "kpiBag", "green", false, function()
+            if ns.Recommend and ns.Recommend.EquipBest then ns.Recommend.EquipBest() end
+        end, { "가방 속 귀속 업그레이드 개수입니다. 클릭하면 전투 외 상태에서 자동 착용합니다.", "Soulbound bag upgrades ready to equip. Click to auto-equip out of combat." } },
+        { "kpiPreset", "blue", true, function(_, mouseButton)
+            if mouseButton == "RightButton" then openOther("Options", "Open", "general") else cycleCapPreset() end
+        end, { "활성 특성 및 목표 상한 프리셋입니다. 클릭: 상한 순환 (+3/+2/+1/PvP) · 우클릭: 설정 열기", "Active spec and cap preset. Click: cycle (+3/+2/+1/PvP) · Right-click: open Settings." } },
+        { "kpiWish", "gold", false, function()
+            if ns.Forever and ns.Forever.OpenWishlistModal then ns.Forever.OpenWishlistModal() end
+        end, { "위시리스트 진행 현황 (보유/전체)입니다. 클릭하면 위시리스트 창을 엽니다.", "Wish list progress (owned/total). Click to open the Wish List." } },
+        { "kpiEnchant", "steel", false, function()
+            if win.kpiEnchantTip then W.Tip(win.kpiEnchant, ns.T("마부 빈칸", "Missing Enchants"), win.kpiEnchantTip, "ANCHOR_BOTTOM") end
+        end, nil },
+    }
+    local pillW = floor((WIDTH - 24 - 24) / 5)
+    for i = 1, #kpiDefs do
+        local d = kpiDefs[i]
+        local b = W.Button(kpiStrip, { text = "", width = pillW, height = 22, tone = d[2], right = d[3], onClick = d[4], tip = d[5] })
+        b:SetPoint("LEFT", kpiStrip, "LEFT", (i - 1) * (pillW + 6), 0)
+        if d[1] == "kpiEnchant" then
+            b:HookScript("OnEnter", function(self)
+                local tipText = win.kpiEnchantTip or ns.T("모든 마부 가능한 슬롯에 마법부여가 적용되어 있습니다.", "All enchantable worn slots have enchants.")
+                W.Tip(self, ns.T("마부 빈칸", "Missing Enchants"), tipText, "ANCHOR_BOTTOM")
+            end)
+            b:HookScript("OnLeave", W.HideTip)
+        end
+        win[d[1]] = b
+    end
 
     local left = W.Panel(body)
     left:SetPoint("TOPLEFT", body, "TOPLEFT", 0, -TOP)
@@ -1122,12 +1475,26 @@ local function build(win, frame, body)
     win.cands.none:SetWidth(MID_W - 40)
     win.cands.none:SetJustifyH("CENTER")
 
-    win.pick = W.Item(right, { size = 34, width = 274, height = 43, font = "GameFontNormal", mouse = true })
+    win.pick = W.Item(right, { size = 34, width = 220, height = 43, font = "GameFontNormal", mouse = true })
     win.pick:SetPoint("TOPLEFT", right, "TOPLEFT", 11, -4)
-    win.pick:SetPoint("TOPRIGHT", right, "TOPRIGHT", -43, -4)
+    win.pick:SetPoint("TOPRIGHT", right, "TOPRIGHT", -114, -4)
     win.pick.name:SetWordWrap(true)
     win.pick.name:SetMaxLines(2)
     win.pick.trim = frameIcon(win.pick, win.pick.icon, true)
+    win.wishBtn = W.Button(right, {
+        text = { "★ 위시", "★ Wish" }, width = 66, height = 22, tone = "steel",
+        onClick = function()
+            if win.detailId and ns.Compare and type(ns.Compare.SetWish) == "function" then
+                ns.Compare.SetWish(win.detailId)
+                state.wishRev = state.wishRev + 1
+                state.detailRev = state.detailRev + 1
+                refreshNow()
+            end
+        end,
+        tip = { "선택한 아이템을 위시리스트에 추가/해제합니다.", "Toggle this item in your Wish List." },
+    })
+    win.wishBtn:SetPoint("RIGHT", win.gem, "LEFT", -6, 0)
+    win.wishBtn:Hide()
     local optionItems = {}
     for i = 1, MAX_OPTIONS do optionItems[i] = { key = i, text = "" } end
     win.slots = W.Tabs(right, { items = optionItems, tabWidth = 98, height = 22, onSelect = pickOption })
@@ -1220,21 +1587,27 @@ local function statusWords(st, hidden)
     local options = ns.Options
     if type(options) == "table" and type(options.Range) == "function" then
         local lowest, highest, automatic = options.Range()
-        local words = ns.F("요구 레벨 범위: %d ~ %d", "Required level range: %d ~ %d", lowest, highest)
-        if automatic then words = words .. " (" .. ns.T("자동(현재-10)", "Auto (Lv-10)") .. ")" end
+        local words = ns.F("Lv.%d~%d", "Lv.%d~%d", lowest, highest)
+        if automatic then words = words .. " (" .. ns.T("자동", "Auto") .. ")" end
         parts[#parts + 1] = words
     end
     local pending = Core.Num(st.pending) or 0
-    if pending > 0 then parts[#parts + 1] = ns.F("%d개 불러오는 중...", "Loading %d items...", pending) end
-    if hidden > 0 then parts[#parts + 1] = ns.F("업그레이드가 아닌 %d개 숨김", "%d that are no upgrade hidden", hidden) end
-    parts[#parts + 1] = ns.T("점수는 직업·역할별 스탯 가중치로 계산한 추정치입니다.", "Scores are estimates from per-class/role stat weights.")
-    return table.concat(parts, " · ")
+    if pending > 0 then parts[#parts + 1] = ns.F("로딩 %d", "Loading %d", pending) end
+    if hidden > 0 then parts[#parts + 1] = ns.F("숨김 %d", "Hidden %d", hidden) end
+    return table.concat(parts, "  ·  ")
 end
 
 local function refresh(win)
     local spec, class = viewSpec()
     local classView = ns.viewClass ~= nil
     syncTop(win, class, spec)
+
+    local want = ranking("Want")
+    local view = state.mode == "next" and "next" or "now"
+    if state.want and state.group and ns.Rules.Group(state.group) then
+        state.want, state.asked = false, true
+        if want then Core.Call(want, spec, state.group, view) end
+    end
 
     local groups = groupEntries(spec)
     local chosen
@@ -1248,8 +1621,6 @@ local function refresh(win)
     win.groups:SetItems(groups)
     win.groups:Select(chosen, true)
 
-    local want = ranking("Want")
-    local view = state.mode == "next" and "next" or "now"
     if state.want then
         state.want, state.asked = false, true
         if want then Core.Call(want, spec, chosen, view) end
@@ -1294,12 +1665,27 @@ local function refresh(win)
     if mapFinder() then hint = ns.T("우클릭: 지도에서 획득처 찾기", "Right-click: find source on map") .. " · " .. hint end
     put(win, "hint", hint)
 
-    local lines, result, option
-    if row then
-        lines, result, option = detail(row, st, class, spec, classView, state.options[row.id])
-    else
-        lines = {}
+    local worn
+    if not classView and ns.Outfit and type(ns.Outfit.Worn) == "function" then
+        local okO, gotWorn = pcall(ns.Outfit.Worn)
+        if okO and type(gotWorn) == "table" then worn = gotWorn end
     end
+    local wornGen = worn and worn.gen or 0
+    local wornLoad = (worn and type(worn.loading) == "table" and next(worn.loading) ~= nil) and 1 or 0
+    local scoreStamp = ns.Score and type(ns.Score.Stamp) == "function" and ns.Score.Stamp() or 0
+    local presetKey = (ns.db and ns.db.capPreset) or "raid"
+    local threatVal = (ns.db and ns.db.tankThreatShare) or 0
+    local locale = ns.GetActiveLocale()
+
+    local optKey = row and state.options[row.id] or nil
+    local detailKey = row
+        and (tostring(row.id) .. "|" .. tostring(row.link or "") .. "|" .. tostring(row.rank or "")
+            .. "|" .. tostring(row.bis or "") .. "|" .. (st.complete and "1" or "0") .. "|" .. tostring(st.rev or 0)
+            .. "|" .. tostring(class) .. "|" .. tostring(spec) .. "|" .. (classView and "1" or "0")
+            .. "|" .. tostring(optKey or "") .. "|" .. wornGen .. "|" .. scoreStamp .. "|" .. tostring(presetKey)
+            .. "|" .. tostring(threatVal) .. "|" .. state.detailRev .. "|" .. state.openRev .. "|" .. tostring(locale))
+        or ("none|" .. tostring(locale))
+
     visible(win.pick, row ~= nil)
     win.detailId = row and row.id or nil
     local shownAs = row and (row.link or row.id) or nil
@@ -1307,35 +1693,90 @@ local function refresh(win)
         win.shown.pick = shownAs
         win.pick:SetItem(row and row.id or nil, row and row.link or nil)
     end
-    syncSlots(win, result and result.options or nil, option)
-    win.lines:SetItems(lines)
-
-    local note
-    if classView then
-        note = ns.T("다른 직업 보기: 지금 장비와 비교하지 않습니다.", "Other class preview: not compared with your gear.")
-            .. " " .. ns.T("다른 직업 보기: 적중·전투력은 레벨 평균으로 계산합니다.", "Other class preview: hit and power use level averages.")
-    elseif stale then
-        note = ns.T("이전 결과입니다. 새로 계산하는 중…", "An earlier result. Working on the new one…")
-    elseif result and result.outfitLoading then
-        note = ns.T("착용 장비 확인 중", "Loading equipped gear")
-    elseif not st.complete then
-        note = ns.T("순위 확인 중", "Checking rank")
-    else
-        local top = ns.Recommend and ns.Recommend.TopUpgrades and ns.Recommend.TopUpgrades(2, spec) or nil
-        if top and top[1] then
-            local parts = {}
-            for i = 1, #top do
-                local t = top[i]
-                local tag = t.owned and ns.T("[보유] ", "[Owned] ") or ""
-                local src = (t.source and t.source ~= "") and (" · " .. t.source) or ""
-                parts[#parts + 1] = format("%s: %s%s (%+.1f%s)", t.groupName, tag, t.name or ("#" .. t.id), t.gain, src)
-            end
-            note = ns.T("우선 추천 업그레이드 — ", "Top upgrades — ") .. table.concat(parts, "   |   ")
+    if win.shown.detailKey ~= detailKey then
+        win.shown.detailKey = detailKey
+        local lines, result, option
+        if row then
+            lines, result, option = detail(row, st, class, spec, classView, optKey)
         else
-            note = ns.T("BiS: 현재 요구 레벨·획득처 조건에서 부위별 1위", "BiS: first in each slot for the current level and source filters")
+            lines = {}
+        end
+        if win.wishBtn then
+            visible(win.wishBtn, row ~= nil)
+            if row and row.id then
+                local wished = (ns.Compare and type(ns.Compare.IsWish) == "function" and ns.Compare.IsWish(row.id))
+                    or (ns.Forever and type(ns.Forever.IsWishlisted) == "function" and ns.Forever.IsWishlisted(row.id))
+                win.wishBtn.text:SetText(wished and ("|cffffd35f" .. ns.T("★ 위시됨", "★ Wished") .. "|r") or ns.T("☆ 위시", "☆ Wish"))
+            end
+        end
+        syncSlots(win, result and result.options or nil, option)
+        win.lines:SetItems(lines)
+    elseif win.wishBtn then
+        visible(win.wishBtn, row ~= nil)
+    end
+
+    -- Live 5-pill KPI strip (cached across per-slot ranking updates)
+    local kpiKey = (classView and "1" or "0") .. "|" .. tostring(class) .. "|" .. tostring(spec)
+        .. "|" .. tostring(ns.player.level) .. "|" .. wornGen .. "|" .. wornLoad .. "|" .. scoreStamp
+        .. "|" .. tostring(presetKey) .. "|" .. tostring(threatVal) .. "|" .. state.bagRev
+        .. "|" .. state.wishRev .. "|" .. state.openRev .. "|" .. tostring(locale)
+    if win.shown.kpiKey ~= kpiKey then
+        win.shown.kpiKey = kpiKey
+        if win.kpiScore then
+            if classView then
+                win.kpiScore.text:SetText("|cff9aa8b6" .. ns.T("장비 점수", "Gear Score") .. "|r  " .. ns.T("보기", "View"))
+            else
+                local wornScore
+                local profile = class and ns.Score and ns.Score.Profile and ns.Score.Profile(class, spec, ns.player.level)
+                if profile and ns.Outfit and ns.Score.Points and type(worn) == "table" and wornLoad == 0 then
+                    local okT, totals = pcall(ns.Outfit.Totals, worn)
+                    local okB, base = pcall(ns.Score.Base, profile)
+                    if okT and okB then
+                        local okP, pts = pcall(ns.Score.Points, profile, totals, base)
+                        if okP and type(pts) == "number" then wornScore = pts end
+                    end
+                end
+                local scTxt = wornScore and format("%.1f", wornScore) or "..."
+                win.kpiScore.text:SetText("|cffffd35f" .. ns.T("장비 점수", "Score") .. "|r  |cffffffff" .. scTxt .. "|r")
+            end
+        end
+        if win.kpiBag then
+            if classView or not (ns.Recommend and ns.Recommend.PreviewBagUpgrades) then
+                win.kpiBag.text:SetText("|cff9aa8b6" .. ns.T("가방 업글", "Bag Up") .. "|r  -")
+            else
+                local okB, cnt = pcall(ns.Recommend.PreviewBagUpgrades, spec)
+                local n = (okB and type(cnt) == "number") and cnt or 0
+                local col = n > 0 and "|cff56c896" or "|cff9aa8b6"
+                win.kpiBag.text:SetText(col .. ns.T("가방 업글", "Bag Up") .. "|r  |cffffffff" .. n .. "|r")
+            end
+        end
+        if win.kpiPreset then
+            local specs = ns.Score and ns.Score.Specs and ns.Score.Specs(class) or {}
+            local spName = (specs[spec] and specs[spec].name) or "-"
+            local pTag = PRESET_SHORT[presetKey] or presetKey
+            win.kpiPreset.text:SetText("|cff66c8ff" .. spName .. " · " .. pTag .. "|r")
+        end
+        if win.kpiWish then
+            local wList = (ns.Forever and type(ns.Forever.SortedWishlist) == "function") and ns.Forever.SortedWishlist() or {}
+            local totalW, readyW = #wList, 0
+            for i = 1, totalW do
+                if isItemOwnedNow(wList[i].id) then readyW = readyW + 1 end
+            end
+            win.kpiWish.text:SetText("|cffffd35f" .. ns.T("위시", "Wish") .. "|r  |cffffffff" .. readyW .. "/" .. totalW .. "|r")
+        end
+        if win.kpiEnchant then
+            if classView then
+                win.kpiEnchant.text:SetText("|cff9aa8b6" .. ns.T("마부 빈칸", "No Ench") .. "|r  -")
+                win.kpiEnchantTip = ns.T("다른 직업 보기에서는 확인하지 않습니다.", "Not checked in other class preview.")
+            else
+                local missN, missList = missingEnchantsInfo(spec)
+                local col = missN > 0 and "|cffffb34d" or "|cff56c896"
+                win.kpiEnchant.text:SetText(col .. ns.T("마부 빈칸", "No Ench") .. "|r  |cffffffff" .. missN .. "|r")
+                win.kpiEnchantTip = missN > 0 and table.concat(missList, "\n")
+                    or ns.T("모든 마부 가능한 슬롯에 마법부여가 적용되어 있습니다.", "All enchantable worn slots have enchants.")
+            end
         end
     end
-    put(win, "note", note)
     put(win, "status", statusWords(st, hidden))
 end
 
@@ -1343,17 +1784,29 @@ local function notice(win, topic, a)
     if topic == "ranking" then
         if a ~= nil and a ~= (viewSpec()) then return false end
     elseif topic == "item" then
-        return a ~= nil and a == win.detailId
+        if a == nil or a ~= win.detailId then return false end
+        state.detailRev = state.detailRev + 1
     elseif topic == "sources" then
-        return a == nil or a == win.detailId
+        if a ~= nil and a ~= win.detailId then return false end
+        state.detailRev = state.detailRev + 1
+    elseif topic == "wishlist" then
+        state.wishRev = state.wishRev + 1
+        state.detailRev = state.detailRev + 1
     elseif topic == "spec" then
+        state.detailRev = state.detailRev + 1
         if not ns.viewClass and not state.pinned then
             state.want = true
             Core.Tell("view", Window.View())
         end
+    elseif topic == "score" then
+        state.want = true
+        state.detailRev = state.detailRev + 1
     elseif topic == "class-view" then
         state.classSpec, state.picks, state.options, state.want = 1, {}, {}, true
+        state.detailRev = state.detailRev + 1
         Core.Tell("view", Window.View())
+    else
+        state.detailRev = state.detailRev + 1
     end
     return true
 end
@@ -1368,6 +1821,7 @@ local function describe()
         topics = TOPICS, notice = notice, build = build, refresh = refresh,
         onShow = function()
             state.want, state.asked = true, false
+            state.openRev = state.openRev + 1
             ns.Stats.Watch("window", true)
 
             if not state.greeted then
@@ -1382,6 +1836,7 @@ local function describe()
                 win.shown.pick = nil
                 win.pick:SetItem(nil)
             end
+            win.shown.detailKey = nil
             win.detailId = nil
             if win.cands then win.cands.state = nil end
             openOther("Criteria", "Close", true)
@@ -1389,6 +1844,10 @@ local function describe()
     })
     return window
 end
+
+Core.On("BAG_UPDATE_DELAYED", function()
+    state.bagRev = state.bagRev + 1
+end)
 
 function Window.IsOpen()
     return window ~= nil and window:IsOpen()

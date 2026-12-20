@@ -18,7 +18,7 @@ local FILTER_WIDTH, FILTER_HEIGHT = 700, 360
 
 O.FILTER_WIDTH, O.FILTER_HEIGHT = FILTER_WIDTH, FILTER_HEIGHT
 
-Core.Defaults({ sortStats = {}, mainAlpha = 0.92 })
+Core.Defaults({ sortStats = {}, mainAlpha = 0.92, capPreset = "raid" })
 
 local TOPIC = {
     upgradeOnly = "filters", sourcedOnly = "filters", classFilter = "filters", mobCut = "filters",
@@ -28,10 +28,25 @@ local TOPIC = {
     minChance = "filters", perSlot = "filters",
     itemTooltip = "tooltip", showEquipCompare = "tooltip",
     iconShown = "icon", learn = "learn", learnNotify = "learn", mainAlpha = "look",
+    capPreset = "score",
 }
 local LIMITS = { minChance = { 0, 20 }, perSlot = { 2, 10 }, mainAlpha = { 0.3, 1 } }
 
+function O.SetCapPreset(presetKey)
+    local db = ns.db
+    local presets = ns.Rules and ns.Rules.capPresets
+    if not (db and presets and type(presetKey) == "string" and presets[presetKey]) then return false end
+    if db.capPreset == presetKey then return false end
+    db.capPreset = presetKey
+    if ns.Score and type(ns.Score.Refresh) == "function" then ns.Score.Refresh() end
+    if ns.Ranking and type(ns.Ranking.Invalidate) == "function" then ns.Ranking.Invalidate("score") end
+    Core.Tell("score", "capPreset")
+    Core.Tell("spec")
+    return true
+end
+
 function O.Set(key, value)
+    if key == "capPreset" then return O.SetCapPreset(value) end
     local db, topic = ns.db, TOPIC[key]
     if not (db and topic) then return false end
     local limit = LIMITS[key]
@@ -199,6 +214,7 @@ local NAMES = {
     learn = { "획득처 자동 기록", "Record sources automatically" },
     learnNotify = { "기록하면 채팅으로 알림", "Say in chat when a source is recorded" },
     mainAlpha = { "배경 불투명도", "Background opacity" },
+    capPreset = { "목표 상한 프리셋", "Target Cap Preset" },
 }
 local TIPS = {
     upgradeOnly = { "현재 착용 장비보다 점수가 높은 것만 보여줍니다.",
@@ -238,6 +254,8 @@ local TIPS = {
             .. "automatically and shown as '(seen by you)' in tooltips and lists." },
     mainAlpha = { "추천 장비 창 배경의 불투명도입니다. 값이 클수록 배경이 진해집니다. (30~100%)",
         "Background opacity of the gear window. Higher is more solid. (30~100%)" },
+    capPreset = { "60레벨 적중·숙련 상한 기준을 고릅니다. 레이드(+3), 던전(+2), 정예(+1), PvP(+0) 중 선택합니다.",
+        "Choose the level-60 hit and expertise cap target: Raid Boss (+3), Dungeon (+2), Target (+1), or PvP (+0)." },
     reset = { "추천 장비 창과 화면 실행 아이콘의 위치를 초기 위치로 되돌립니다.",
         "Resets the gear window and floating launcher icon back to their default positions." },
 }
@@ -459,7 +477,7 @@ local function own(fn)
     end
 end
 
-local WINDOW_TOPICS = { "filters", "tooltip", "icon", "learn", "look", "level", "class-view", "language" }
+local WINDOW_TOPICS = { "filters", "tooltip", "icon", "learn", "look", "level", "class-view", "language", "score", "spec" }
 
 local function redraw()
     if window then window:Refresh() end
@@ -487,6 +505,24 @@ local function chosenLanguage()
     local choice = ns.NormalizeLang(ns.db.lang)
     if choice == "esMX" then choice = "esES" end
     return choice
+end
+
+local function capPresetEntries()
+    local entries = {}
+    local order = ns.Rules and ns.Rules.capPresetOrder or {}
+    local presets = ns.Rules and ns.Rules.capPresets or {}
+    for i = 1, #order do
+        local preset = presets[order[i]]
+        if preset then entries[#entries + 1] = { value = preset.key, text = { preset.ko, preset.en } } end
+    end
+    return entries
+end
+
+local function chosenCapPreset()
+    local key = ns.db and ns.db.capPreset
+    local presets = ns.Rules and ns.Rules.capPresets
+    if type(key) == "string" and presets and presets[key] then return key end
+    return "raid"
 end
 
 local function has(name)
@@ -525,6 +561,10 @@ local function describe()
               text = function() return { "%s에서 설정합니다", "Set in %s", O.CompareOwner() or "" } end },
         } },
         { column = 1, text = { "획득처 기록", "Source records" }, rows = { onOff("learn"), onOff("learnNotify") } },
+        { column = 1, text = { "점수 기준", "Scoring" }, rows = {
+            { kind = "choice", key = "capPreset", text = NAMES.capPreset, tip = TIPS.capPreset, list = true,
+              options = capPresetEntries, get = chosenCapPreset, set = own(function(value) O.SetCapPreset(value) end) },
+        } },
         { column = 2, text = { "화면", "Screen" }, rows = {
             { kind = "choice", key = "language", text = { "언어", "Language" }, list = true, options = languageEntries,
               get = chosenLanguage, set = own(function(code) ns.SetLang(code) end) },
@@ -544,6 +584,12 @@ local function describe()
               enabled = function() return has("Window") end, run = function() toggleOther("Window") end },
             { kind = "action", key = "openSearch", text = { "아이템 검색", "Item search" }, button = { "열기", "Open" },
               enabled = function() return has("Search") end, run = function() toggleOther("Search") end },
+            { kind = "action", key = "openWish", text = { "위시리스트", "Wish List" }, button = { "열기", "Open" },
+              enabled = function() return ns.Forever ~= nil and type(ns.Forever.OpenWishlistModal) == "function" end,
+              run = function() if ns.Forever and ns.Forever.OpenWishlistModal then ns.Forever.OpenWishlistModal() end end },
+            { kind = "action", key = "openSimExport", text = { "장비 JSON 내보내기", "Export Gear JSON" }, button = { "열기", "Open" },
+              enabled = function() return ns.Forever ~= nil and type(ns.Forever.OpenSimExportModal) == "function" end,
+              run = function() if ns.Forever and ns.Forever.OpenSimExportModal then ns.Forever.OpenSimExportModal() end end },
         } },
     } }
 
@@ -629,14 +675,10 @@ local function describe()
 
     local about = { key = "about", text = { "정보", "About" }, sections = {
         { column = 1, text = { "점수", "Scores" }, rows = {
-            { kind = "note", key = "estimate", lines = 2,
-              text = { "점수는 직업·역할별 스탯 가중치로 계산한 추정치입니다.",
-                  "Scores are estimates from per-class/role stat weights." } },
+            { kind = "note", key = "estimate", lines = 1,
+              text = { "직업·역할별 가중치 추정 점수", "Role-based stat weight estimates" } },
         } },
         { column = 2, text = { "후원", "Support" }, rows = {
-            { kind = "note", key = "donateNote", lines = 2,
-              text = { "애드온이 마음에 드셨다면 후원 링크를 복사할 수 있습니다.",
-                  "If you like this addon, you can copy the support link." } },
             { kind = "action", key = "donate", text = { "후원", "Support" }, tone = "gold",
               hidden = function() return donateURL() == nil end, run = function() O.Donate() end },
         } },
@@ -710,6 +752,7 @@ local function registerCanvas()
         title = TITLE,
         icon = W and W.ICON,
         accent = W and W.ACCENT,
+        command = "/bzgear config",
         text = ns.T,
         description = { "내 직업과 레벨에 맞는 추천 장비와 획득처를 역할별로 비교합니다.",
             "Compares recommended gear and where it comes from for your class and level, by role." },

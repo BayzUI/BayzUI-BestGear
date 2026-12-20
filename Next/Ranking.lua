@@ -13,7 +13,7 @@ Ranking.rowCap = 40
 Ranking.futureCap = 20
 Ranking.nextLevels = 5
 Ranking.memoCap = 4000
-Ranking.warmDelay = 8
+Ranking.warmDelay = 1.5
 
 local JOB = "ranking"
 local RELIC_FIRST = 1e9
@@ -30,6 +30,7 @@ local running, mode, current = false, nil, nil
 local memo, memoCount = {}, 0
 
 local kindNow, kindNext = {}, {}
+local primaryCache = {}
 local lastOutfit
 local toTell = {}
 local bagRev = 0
@@ -95,6 +96,15 @@ local function forgetMemo()
     if memoCount > 0 then memo, memoCount = {}, 0 end
     if next(kindNow) ~= nil then kindNow = {} end
     if next(kindNext) ~= nil then kindNext = {} end
+    if next(primaryCache) ~= nil then primaryCache = {} end
+end
+
+local function primaryOf(id)
+    local cached = primaryCache[id]
+    if cached ~= nil then return cached or nil end
+    local src = Sources.Primary(id)
+    primaryCache[id] = src or false
+    return src
 end
 
 local function forgetKind(id)
@@ -108,7 +118,8 @@ local function signature(spec)
     if not profile then return "" end
     local base = Score.Base(profile)
     return tostring(profile.power) .. "|" .. tostring(profile.scale) .. "|" .. tostring(profile.level) .. "|"
-        .. tostring(profile.assumed) .. "|" .. tostring(base.hit) .. "|" .. tostring(base.spellHit) .. "|"
+        .. tostring(profile.assumed) .. "|" .. tostring(profile.caps and profile.caps.preset or "") .. "|"
+        .. tostring(profile.survScale or 1) .. "|" .. tostring(base.hit) .. "|" .. tostring(base.spellHit) .. "|"
         .. tostring(base.expertise) .. "|" .. tostring(base.defense) .. "|" .. tostring(base.known)
 end
 
@@ -247,6 +258,7 @@ local function sourcesChanged(id)
         memo[id] = nil
         memoCount = memoCount - 1
     end
+    primaryCache[id] = nil
     itemChanged(id, true)
 end
 
@@ -267,7 +279,11 @@ local function invalidate(reason, arg)
         results, queue, queued = {}, {}, {}
         forgetMemo()
     else
-        if reason ~= "language" then forgetMemo() end
+        if reason == "language" then
+            if next(primaryCache) ~= nil then primaryCache = {} end
+        else
+            forgetMemo()
+        end
         outdateAll()
     end
 end
@@ -337,7 +353,7 @@ local function retryLocal(id,token)
     local rec,state=Stats.Item(id)
     token.tries=token.tries+1
     if state=="loading" and token.tries<3 then
-        Core.Later(10,function() retryLocal(id,token) end)
+        Core.Later(0.5,function() retryLocal(id,token) end)
         return
     end
     if state=="loading" then token.state="silent" else waiting[id]=nil end
@@ -350,7 +366,7 @@ function Ranking.ReadLocal(id,priority)
     if not rec and state=="loading" then
         local token={tries=1,state=state}
         waiting[id]=token
-        Core.Later(10,function() retryLocal(id,token) end)
+        Core.Later(0.5,function() retryLocal(id,token) end)
     end
     return rec,state
 end
@@ -540,7 +556,7 @@ local function evaluate(ctx, groupKey, id, kind)
         name = rec.name, quality = rec.quality, icon = rec.icon, req = rec.req or 0,
         group = groupKey, option = best or classBlocked, spec = ctx.spec, gen = outfit.gen, level = result.level,
         ready = result.ready and true or false, future = future or nil, relic = result.relic,
-        source = Sources.Primary(id), worn = wornSlot ~= nil, owned = spare(ctx, id),
+        worn = wornSlot ~= nil, owned = spare(ctx, id),
         partial = ((best and best.partial) or result.partial) and true or false,
         unscored = result.unscored and true or false,
     }
@@ -642,9 +658,17 @@ local function settle(result, ctx)
     local order = ctx.sortKeys and statOrder or usualOrder
     sort(rows, order)
     cut(rows, Ranking.rowCap, true)
+    for i = 1, #rows do
+        local row = rows[i]
+        if row.source == nil then row.source = primaryOf(row.id) end
+    end
     if future then
         sort(future, order)
         cut(future, Ranking.futureCap, false)
+        for i = 1, #future do
+            local row = future[i]
+            if row.source == nil then row.source = primaryOf(row.id) end
+        end
     end
     local pending = 0
     for _ in pairs(result.held) do pending = pending + 1 end
@@ -715,6 +739,7 @@ local function sortKeysOf(db)
 end
 
 local function reqOf(id)
+    if Catalog.ReqOf then return Catalog.ReqOf(id) or 0 end
     return (Catalog.Facts(id)) or 0
 end
 
@@ -730,22 +755,35 @@ end
 local function walk(job, result, token, ctx, list, extra, take)
     if not list then return true end
     local count = #list
+    local steps = 0
 
     local i = 1
     while i <= count and reqOf(list[i]) <= 0 do
-        take(list[i], extra)
-        job:Pause()
-        if result.token ~= token then return false end
+        local heavy = take(list[i], extra)
+        steps = steps + (heavy and 4 or 1)
+        if steps >= 16 then
+            steps = 0
+            job:Pause()
+            if result.token ~= token then return false end
+        end
         i = i + 1
     end
     i = max(i, firstAt(list, ctx.lo))
     while i <= count do
         local id = list[i]
         if reqOf(id) > ctx.upper then break end
-        take(id, extra)
+        local heavy = take(id, extra)
+        steps = steps + (heavy and 4 or 1)
+        if steps >= 16 then
+            steps = 0
+            job:Pause()
+            if result.token ~= token then return false end
+        end
+        i = i + 1
+    end
+    if steps > 0 then
         job:Pause()
         if result.token ~= token then return false end
-        i = i + 1
     end
     return true
 end
@@ -788,7 +826,9 @@ local function buildNow(job, result, task)
             elseif state == "silent" then
                 quiet[id] = true
             end
+            return true
         end
+        return false
     end
     local state = Catalog.State()
     if state == "ready" then
@@ -916,7 +956,7 @@ function kick()
     if not windowOpen() and not Sources.Settled() then
         if not settleTimer then
             settleTimer = true
-            Core.Later(1, function()
+            Core.Later(0.5, function()
                 settleTimer = false
                 kick()
             end)
@@ -1171,17 +1211,41 @@ Core.Ready(function()
     groupOfSlot[17] = groupOfSlot[16]
     wired = true
 
+    local function rewarm()
+        if type(Ranking.warmDelay) ~= "number" or Core.InCombat() or ns.viewClass ~= nil or windowOpen() then return end
+        local spec = defaultSpec()
+        local bySpec = spec and results[spec] or nil
+        if not bySpec then return end
+        for _, result in pairs(bySpec) do
+            if result.built and needsWork(result) then
+                Ranking.Want(spec)
+                return
+            end
+        end
+    end
+    local function scheduleRewarm()
+        if type(Ranking.warmDelay) ~= "number" or windowOpen() then return end
+        Core.Defer("ranking.rewarm", rewarm, 0.5)
+    end
+
     Core.Listen("item", function(_, id, ok, token)
         if id and waiting[id]~=token then waiting[id]=nil end
         Ranking.Invalidate("item", id)
     end)
-    Core.Listen("outfit", function(_, slots) Ranking.Invalidate("outfit", slots) end)
+    Core.Listen("outfit", function(_, slots)
+        Ranking.Invalidate("outfit", slots)
+        scheduleRewarm()
+    end)
     Core.Listen("sources", function(_, id, what)
         if what == "text" then return end
         Ranking.Invalidate("sources", id)
-        if id == nil then kick() end
+        if id == nil then
+            kick()
+            scheduleRewarm()
+        end
     end)
     Core.Listen("filters", function(_, what) Ranking.Invalidate("filters", what) end)
+    Core.Listen("score", function() Ranking.Invalidate("score") end)
     Core.Listen("level", function() Ranking.Invalidate("level") end)
     Core.Listen("language", function() Ranking.Invalidate("language") end)
     Core.Listen("class-view", function() Ranking.Invalidate("class-view") end)
@@ -1212,6 +1276,9 @@ Core.Ready(function()
     Core.On("CHARACTER_POINTS_CHANGED", sheetChanged)
     Core.On("PLAYER_TALENT_UPDATE", sheetChanged)
     Core.On("TRAIT_CONFIG_UPDATED", sheetChanged)
-    Core.On("PLAYER_REGEN_ENABLED", sheetChanged)
+    Core.On("PLAYER_REGEN_ENABLED", function()
+        sheetChanged()
+        scheduleRewarm()
+    end)
     Core.On("BAG_UPDATE_DELAYED", function() bagRev = bagRev + 1 end)
 end)

@@ -1,6 +1,6 @@
 local ADDON, ns = ...
 
-local type, pairs, pcall, tostring = type, pairs, pcall, tostring
+local type, pairs, pcall, tostring, tonumber = type, pairs, pcall, tostring, tonumber
 local max, min, floor, huge = math.max, math.min, math.floor, math.huge
 local sort = table.sort
 
@@ -9,7 +9,7 @@ local Core, Rules = ns.Core, ns.Rules
 local Score = {}
 ns.Score = Score
 
-Core.Defaults({ reviewProfiles = {}, reviewWishes = {} })
+Core.Defaults({ reviewProfiles = {}, reviewWishes = {}, capPreset = "raid" })
 
 local function model(name) return Rules.model[name] end
 
@@ -70,29 +70,6 @@ local function readFacts()
     value = fact(f, "agiRAP", ask(_G.GetRangedAttackPowerForStat, 2, 100))
     if value and value > 0 then f.agiRAP = value / 100 end
 
-    local base, plus, minus = ask(_G.UnitAttackPower, "player")
-    base = fact(f, "ap", base)
-    if base then f.ap = base + (fact(f, "apPlus", plus) or 0) + (fact(f, "apMinus", minus) or 0) end
-    base, plus, minus = ask(_G.UnitRangedAttackPower, "player")
-    base = fact(f, "rap", base)
-    if base then f.rap = base + (fact(f, "rapPlus", plus) or 0) + (fact(f, "rapMinus", minus) or 0) end
-    local form = ask(_G.GetShapeshiftFormID)
-    if Core.Secret(form) then f.incomplete = true else f.form = Core.Num(form) end
-    local _, agility = ask(_G.UnitStat, "player", 2)
-    f.agility = fact(f, "agility", agility)
-
-    f.healing = fact(f, "healing", ask(_G.GetSpellBonusHealing))
-    local schools = model("spellSchools")
-    for i = 1, #schools do
-        local bonus = fact(f, "spell" .. schools[i], ask(_G.GetSpellBonusDamage, schools[i]))
-        if bonus and (f.spell == nil or bonus > f.spell) then f.spell = bonus end
-    end
-
-    local hit = ask(_G.GetHitModifier)
-    if hit == nil then f.hit = 0 else f.hit = fact(f, "hit", hit) end
-    hit = ask(_G.GetSpellHitModifier)
-    if hit == nil then f.spellHit = 0 else f.spellHit = fact(f, "spellHit", hit) end
-
     local _, _, raceID = ask(_G.UnitRace, "player")
     raceID = Core.Num(raceID)
     f.raceID = raceID
@@ -142,11 +119,13 @@ local function readFacts()
             end
         end
         f.passiveHitM, f.passiveHitS = pM, pS
+    else
+        local hit = ask(_G.GetHitModifier)
+        if hit == nil then f.hit = 0 else f.hit = fact(f, "hit", hit) end
+        hit = ask(_G.GetSpellHitModifier)
+        if hit == nil then f.spellHit = 0 else f.spellHit = fact(f, "spellHit", hit) end
     end
 
-    local items = ns.Outfit.Worn().items
-    f.mainDPS = items[16] and items[16].dps or 0
-    f.rangedDPS = items[18] and items[18].dps or 0
     return f
 end
 
@@ -155,36 +134,10 @@ local function currentFacts()
     return facts
 end
 
-local function presentPower(spec, level, f)
-    local values = spec.values
-    if spec.kind == "phys" then
-        if f then
-            if values.ranged then
-                if f.rap then return max(model("physFloor"), f.rap + model("dpsPower") * f.rangedDPS), false end
-            elseif f.ap then
-                local ap = f.ap
-
-                if values.feral and not (f.form and model("forms")[f.form]) then
-                    ap = ap + model("feralFormPerLevel") * (ns.player.level or level) + (f.agility or 0)
-                end
-                return max(model("physFloor"), ap + model("dpsPower") * f.mainDPS), false
-            end
-        end
-        return max(model("physFloor"), level * level / model("assumedPhysDivisor")), true
-    end
-    local bonus
-    if f then
-        if spec.kind == "heal" then bonus = f.healing else bonus = f.spell end
-    end
-    if bonus then return max(model("spellFloor"), model("spellPerLevel") * level + bonus), false end
-    return max(model("spellFloor"), (model("spellPerLevel") + model("assumedSpellPerLevel")) * level), true
-end
-
-local function build(spec, level, power, assumed, f, rating)
+local function build(spec, level, power, scale, speedScale, assumed, f, rating, bracket, presetKey)
     local values, kind, class = spec.values, spec.kind, spec.class
     local m, R = Rules.model, Rules.model.ratings
     local topLevel = Rules.caps.level
-    local scale = power / (m.reference[kind] or m.reference.phys)
     local isSpell = kind ~= "phys"
     local crit, haste = (values.crit or 0) * scale, (values.haste or 0) * scale
     local apWorth = values.ap or (kind == "phys" and 1 or 0)
@@ -201,21 +154,28 @@ local function build(spec, level, power, assumed, f, rating)
         if agiAP == nil then agiAP = m.agiAP[class] or 0 end
     end
 
-    local survFactor = 1
-    if spec.surv and spec.threatShare and ns.db and type(ns.db.tankThreatShare) == "number" then
-        local a0 = level < topLevel and 0.45 or spec.threatShare
-        local a = max(0.20, min(0.80, ns.db.tankThreatShare))
-        if a ~= a0 then
-            survFactor = ((1 - a) / (1 - a0)) / (a / a0)
+    local survFactor, activeThreat = 1, nil
+    if spec.surv and spec.threatShare then
+        local a0 = (bracket and bracket.threatShare) or (level < topLevel and 0.45 or spec.threatShare)
+        activeThreat = a0
+        if ns.db and type(ns.db.tankThreatShare) == "number" then
+            local a = max(0.20, min(0.80, ns.db.tankThreatShare))
+            activeThreat = a
+            if a ~= a0 then
+                survFactor = ((1 - a) / (1 - a0)) / (a / a0)
+            end
         end
     end
+    local d = survFactor - 1
+    local normKey = (Rules.tankNormStat and Rules.tankNormStat[class]) or "ap"
+    local norm = 1 + d * ((spec.surv and spec.surv[normKey]) or 0)
+    if norm <= 0 then norm = 1 end
     local function tuned(k, baseVal)
         local sv = spec.surv and spec.surv[k]
-        if sv and survFactor ~= 1 then return baseVal + (survFactor - 1) * sv end
-        return baseVal
+        local val = (sv and d ~= 0) and (baseVal + d * sv) or baseVal
+        if baseVal >= 0 and val < 0 then val = 0 end
+        return val
     end
-
-    local lvAdj = Rules.LevelAdjust and Rules.LevelAdjust(spec, level) or nil
 
     local w = {}
     if values.str ~= nil then
@@ -229,31 +189,26 @@ local function build(spec, level, power, assumed, f, rating)
         w.agi = agiAP * apWorth + (kind == "phys" and critPerAgi * crit or 0) + critPerAgi * tuned("dodge", values.dodge or 0)
             + model("armorPerAgi") * tuned("armor", values.armor or 0)
     end
-    w.sta = tuned("sta", values.sta or 0) + (lvAdj and lvAdj.sta or 0)
+    w.sta = tuned("sta", values.sta or 0) + (bracket and bracket.staAdd or 0)
     if values.int ~= nil then
-        w.int = values.int + (lvAdj and lvAdj.int or 0)
+        w.int = values.int + (bracket and bracket.intAdd or 0)
     else
-        w.int = (values.intCrit and critPerInt * crit or 0) + (lvAdj and lvAdj.int or 0)
+        w.int = (values.intCrit and critPerInt * crit or 0) + (bracket and bracket.intAdd or 0)
     end
-    w.spi = (values.spi or 0) + (lvAdj and lvAdj.spi or 0)
-    w.mp5 = (values.mp5 or 0) + (lvAdj and lvAdj.mp5 or 0)
+    w.spi = (values.spi or 0) + (bracket and bracket.spiAdd or 0)
+    w.mp5 = (values.mp5 or 0) + (bracket and bracket.mp5Add or 0)
 
-    local rMult = f and f.raceID and Rules.racialMultipliers and Rules.racialMultipliers[f.raceID]
-    if rMult then
-        if rMult.spi then w.spi = w.spi * rMult.spi end
-        if rMult.int then w.int = w.int * rMult.int end
-    end
+    w.ap = tuned("ap", apWorth)
+    w.rap = values.ranged and w.ap or 0
+    w.feralAp = values.feral and w.ap or 0
 
-    w.ap = apWorth
-    w.rap = values.ranged and apWorth or 0
-    w.feralAp = values.feral and apWorth or 0
-
-    w.sp = values.sp or values.heal or 0
-    w.spDamage = values.sdmg or values.sp or 0
+    w.sp = tuned("sp", values.sp or values.heal or 0)
+    w.spDamage = tuned("sdmg", values.sdmg or values.sp or 0)
     w.heal = values.heal or 0
     local share = values.school or {}
     for school, key in pairs(SCHOOL_KEYS) do w[key] = w.spDamage * (share[school] or 0) end
-    w.armor = tuned(values.armorItem and "armorItem" or "armor", values.armorItem or values.armor or 0) + (lvAdj and lvAdj.armor or 0)
+    w.armor = tuned(values.armorItem and "armorItem" or "armor", values.armorItem or values.armor or 0)
+        + (bracket and bracket.armorAdd or 0)
 
     local spellCritShare = spec.spellCritShare
     if spellCritShare == nil then spellCritShare = isSpell and 1 or 0 end
@@ -274,16 +229,42 @@ local function build(spec, level, power, assumed, f, rating)
     local hitWorth = (values.hit or 0) * scale
     local swingWorth = values.hitOver ~= nil and values.hitOver * scale or hitWorth * Rules.caps.hit.dualShare
     if swingWorth > hitWorth and hitWorth > 0 then swingWorth = hitWorth end
+    local defBelow = tuned("def", values.def or 0)
+    local defOverBase = values.defOver ~= nil and values.defOver or (values.def or 0)
+    local defOver = (spec.surv and spec.surv.def and d ~= 0) and max(0, defOverBase * survFactor)
+        or tuned("def", defOverBase)
     local capped = {
         hit = { below = hitWorth, over = swingWorth, per = physRating },
         spellHit = { below = (values.spellHit or 0) * scale, over = (values.spellHitOver or 0) * scale,
             per = rating[R.HIT_SPELL] },
         expertise = { below = (values.exp or 0) * scale, over = (values.expOver or 0) * scale, per = rating[R.EXPERTISE] },
-        def = { below = tuned("def", values.def or 0), over = values.defOver or tuned("def", values.def or 0), per = rating[R.DEFENSE] },
+        def = { below = defBelow, over = defOver, per = rating[R.DEFENSE] },
     }
-    local linear = {}
+    if norm ~= 1 then
+        for key, worth in pairs(w) do w[key] = worth / norm end
+        for _, entry in pairs(capped) do
+            entry.below = entry.below / norm
+            entry.over = entry.over / norm
+        end
+    end
+
+    local effectLinear = {}
     for key, worth in pairs(w) do
-        if worth ~= 0 then linear[key] = worth end
+        if worth ~= 0 then effectLinear[key] = worth end
+    end
+    local rMult = f and f.raceID and Rules.racialMultipliers and Rules.racialMultipliers[f.raceID]
+    if rMult then
+        if rMult.spi then w.spi = w.spi * rMult.spi end
+        if rMult.int then w.int = w.int * rMult.int end
+    end
+    local linear, linearKeys, linearVals, linearN = {}, {}, {}, 0
+    for key, worth in pairs(w) do
+        if worth ~= 0 then
+            linear[key] = worth
+            linearN = linearN + 1
+            linearKeys[linearN] = key
+            linearVals[linearN] = worth
+        end
     end
     w.hit = capped.hit.below * capped.hit.per
     if w.hit == 0 then w.hit = capped.spellHit.below * capped.spellHit.per end
@@ -292,9 +273,33 @@ local function build(spec, level, power, assumed, f, rating)
     w.def = capped.def.below * capped.def.per
 
     local hands = spec.dps or {}
+    local mainDps = hands.main or 0
+    local offDps = hands.off
+    if offDps == nil then
+        if kind == "phys" and not values.ranged and not values.feral and Rules.DualWield(class, level) then
+            offDps = 0.5 * mainDps
+        else
+            offDps = 0
+        end
+    end
     local ranged = hands.ranged or 0
     if level < topLevel and hands.wand ~= nil then
-        ranged = hands.wand + (lvAdj and lvAdj.wand or 0)
+        ranged = hands.wand + (bracket and bracket.wandAdd or 0)
+    end
+    if norm ~= 1 then
+        mainDps, offDps, ranged = mainDps / norm, offDps / norm, ranged / norm
+    end
+    local weaponSpeed = spec.weaponSpeed
+    if weaponSpeed and norm ~= 1 then
+        local copy = {}
+        for k, v in pairs(weaponSpeed) do copy[k] = v / norm end
+        weaponSpeed = copy
+    end
+    local weaponType = spec.weaponType
+    if weaponType and norm ~= 1 then
+        local copy = {}
+        for k, v in pairs(weaponType) do copy[k] = v / norm end
+        weaponType = copy
     end
     local relics = {}
     for order = 1, #(spec.relics or {}) do relics[spec.relics[order]] = order end
@@ -310,12 +315,16 @@ local function build(spec, level, power, assumed, f, rating)
 
     return {
         class = class, index = spec.index, key = spec.key, name = ns.T(spec.ko, spec.en), role = spec.role,
-        kind = kind, level = level, spec = spec, power = power, scale = scale, assumed = assumed, own = f ~= nil,
+        kind = kind, level = level, spec = spec, power = power, scale = scale, speedScale = speedScale,
+        assumed = assumed, own = f ~= nil, bracket = bracket, threatShare = activeThreat,
+        survScale = survFactor / norm,
         ratingsAssumed = rating.assumed == true,
-        weights = w, linear = linear, capped = capped, hitCaps = hitCaps, penHit = level >= topLevel and spec.penHit or nil,
-        dps = { main = hands.main or 0, off = hands.off or 0, ranged = ranged },
-        weaponSpeed = spec.weaponSpeed, weaponType = spec.weaponType,
-        caps = Rules.Caps(level, spec), relics = relics,
+        weights = w, linear = linear, effectLinear = effectLinear, capped = capped, hitCaps = hitCaps,
+        _lKeys = linearKeys, _lVals = linearVals, _lCount = linearN,
+        penHit = level >= topLevel and spec.penHit or nil,
+        dps = { main = mainDps, off = offDps, ranged = ranged },
+        weaponSpeed = weaponSpeed, weaponType = weaponType,
+        caps = Rules.Caps(level, spec, presetKey), relics = relics,
     }
 end
 
@@ -337,18 +346,35 @@ function Score.Profile(class, index, level, hints)
     local all = currentFacts()
     local own = class == ns.player.class and not (type(hints) == "table" and hints.other)
     local f = own and all or nil
-    local power, assumed
-    if type(hints) == "table" and Core.Num(hints.power) then
-        power, assumed = hints.power, hints.assumed == true
+    local bracket = Rules.LevelBracket(spec, level)
+    local power, scale, speedScale, assumed
+    local explicitPower = type(hints) == "table" and Core.Num(hints.power) or nil
+    if explicitPower then
+        power = explicitPower
+        assumed = hints.assumed == true
+        local ref = Rules.model.reference[spec.kind] or Rules.model.reference.phys
+        scale = power / ref
+        speedScale = scale
     else
-        power, assumed = presentPower(spec, level, f)
+        power = bracket.nominalPower
+        scale = bracket.pctScale
+        speedScale = bracket.speedScale
+        assumed = false
+    end
+    local presetKey = (type(hints) == "table" and Core.Str(hints.capPreset))
+        or (ns.db and ns.db.capPreset) or "raid"
+    if level < Rules.caps.level then presetKey = "leveling" end
+    local threatKey = ""
+    if spec.surv and ns.db and type(ns.db.tankThreatShare) == "number" then
+        threatKey = ":" .. tostring(ns.db.tankThreatShare)
     end
     profiles = profiles or ns.Stats.NewCache(48)
-    local key = spec.key .. ":" .. level .. ":" .. tostring(power) .. (own and ":own" or ":view") .. (assumed and "?" or "")
+    local key = spec.key .. ":" .. level .. ":" .. tostring(power) .. ":" .. presetKey .. threatKey
+        .. (own and ":own" or ":view") .. (assumed and "?" or "")
     local profile = profiles.get(key)
     if not profile then
         all.rating.assumed = all.ratingsAssumed
-        profile = build(spec, level, power, assumed, f, all.rating)
+        profile = build(spec, level, power, scale, speedScale, assumed, f, all.rating, bracket, presetKey)
         profiles.set(key, profile)
     end
     return profile
@@ -390,6 +416,35 @@ function Score.Base(profile)
                 if f.spellHit then base.spellHit = f.spellHit else base.known = false end
             end
         end
+        local worn = ns.Outfit and ns.Outfit.Worn and ns.Outfit.Worn()
+        local items = worn and worn.items
+        local enchTable = Rules.enchantStats
+        if items and enchTable then
+            for slot = 1, 18 do
+                local item = items[slot]
+                if item then
+                    local eid = item.enchantID
+                    if not eid then
+                        local link = Core.Str(item.link)
+                        if link then eid = tonumber(link:match("item:%-?%d+:(%d+)")) end
+                    end
+                    local e = eid and enchTable[eid] or nil
+                    if e then
+                        if values.ranged then
+                            base.hit = base.hit + (e.m or 0) + (e.r or 0)
+                        elseif values.hit then
+                            base.hit = base.hit + (e.m or 0)
+                        end
+                        if values.spellHit then
+                            base.spellHit = base.spellHit + (e.s or 0)
+                        end
+                        if e.d then
+                            base.defense = base.defense + e.d
+                        end
+                    end
+                end
+            end
+        end
     end
     profile.base = base
     return base
@@ -408,48 +463,84 @@ local function weaponHandPoints(profile, totals)
     local ref = Rules.model.refSpeed
     local sw, wt = profile.weaponSpeed, profile.weaponType
     local scale = profile.scale or 1
+    local spdScale = profile.speedScale or scale
 
-    local mainPts = hands.main * (worn.main or 0)
+    local mainDps = hands.main * (worn.main or 0)
+    local mainSpd, mainType = 0, 0
     if (worn.main or 0) > 0 then
         local is2H = equipLoc.main == "INVTYPE_2HWEAPON"
         if sw and sw.main and speed.main and speed.main > 0 then
             local refSpd = is2H and ref.main2h or ref.main1h
-            mainPts = mainPts + (speed.main - refSpd) * 10 * sw.main * scale
+            mainSpd = (speed.main - refSpd) * 10 * sw.main * spdScale
         end
         if wt and subID.main then
-            if subID.main == W.DAGGER and wt.dagger then mainPts = mainPts + wt.dagger * scale end
-            if is2H and subID.main == W.SWORD2 and wt.thSword then mainPts = mainPts + wt.thSword * scale end
+            if subID.main == W.DAGGER and wt.dagger then mainType = mainType + wt.dagger * scale end
+            if is2H and subID.main == W.SWORD2 and wt.thSword then mainType = mainType + wt.thSword * scale end
             if is2H and (subID.main == W.AXE2 or subID.main == W.POLE) and wt.thAxePole then
-                mainPts = mainPts + wt.thAxePole * scale
+                mainType = mainType + wt.thAxePole * scale
             end
         end
-        if mainPts < 0 then mainPts = 0 end
+    end
+    local mainPts = mainDps + mainSpd + mainType
+    if mainPts < 0 then
+        local cut = -mainPts
+        mainPts = 0
+        if mainType < 0 then
+            local adj = min(cut, -mainType)
+            mainType, cut = mainType + adj, cut - adj
+        end
+        if cut > 0 and mainSpd < 0 then
+            local adj = min(cut, -mainSpd)
+            mainSpd = mainSpd + adj
+        end
     end
 
-    local offPts = hands.off * (worn.off or 0)
+    local offDps = hands.off * (worn.off or 0)
+    local offSpd, offType = 0, 0
     if (worn.off or 0) > 0 then
         if sw and sw.off and speed.off and speed.off > 0 then
-            offPts = offPts + (speed.off - ref.off) * 10 * sw.off * scale
+            offSpd = (speed.off - ref.off) * 10 * sw.off * spdScale
         end
         if wt and subID.off then
-            if subID.off == W.DAGGER and wt.ohDagger then offPts = offPts + wt.ohDagger * scale end
+            if subID.off == W.DAGGER and wt.ohDagger then offType = offType + wt.ohDagger * scale end
             if (subID.off == W.AXE1 or subID.off == W.SWORD1) and wt.ohAxeSword then
-                offPts = offPts + wt.ohAxeSword * scale
+                offType = offType + wt.ohAxeSword * scale
             end
         end
-        if offPts < 0 then offPts = 0 end
+    end
+    local offPts = offDps + offSpd + offType
+    if offPts < 0 then
+        local cut = -offPts
+        offPts = 0
+        if offType < 0 then
+            local adj = min(cut, -offType)
+            offType, cut = offType + adj, cut - adj
+        end
+        if cut > 0 and offSpd < 0 then
+            local adj = min(cut, -offSpd)
+            offSpd = offSpd + adj
+        end
     end
 
-    local rangedPts = hands.ranged * (worn.ranged or 0)
+    local rangedDps = hands.ranged * (worn.ranged or 0)
+    local rangedSpd = 0
     if (worn.ranged or 0) > 0 and sw and speed.ranged and speed.ranged > 0 then
         local rSw = (profile.level < Rules.caps.level and sw.rangedLevel) or sw.ranged
         if rSw then
-            rangedPts = rangedPts + (speed.ranged - ref.ranged) * 10 * rSw * scale
-            if rangedPts < 0 then rangedPts = 0 end
+            rangedSpd = (speed.ranged - ref.ranged) * 10 * rSw * spdScale
         end
     end
+    local rangedPts = rangedDps + rangedSpd
+    if rangedPts < 0 then
+        rangedSpd = rangedSpd - rangedPts
+        rangedPts = 0
+    end
 
-    return mainPts + offPts + rangedPts
+    local total = mainPts + offPts + rangedPts
+    local dpsPart = mainDps + offDps + rangedDps
+    local speedPart = mainSpd + offSpd + rangedSpd
+    local typePart = mainType + offType
+    return total, dpsPart, speedPart, typePart
 end
 
 function Score.Points(profile, totals, base, into, wantParts)
@@ -468,21 +559,42 @@ function Score.Points(profile, totals, base, into, wantParts)
     detail.parts = parts
 
     local points = 0
-    for key, worth in pairs(profile.linear) do
-        local amount = stats[key]
-        if amount then
-            points = points + amount * worth
-            if parts then parts[key] = amount * worth end
+    local lKeys, lVals, lCount = profile._lKeys, profile._lVals, profile._lCount
+    if lKeys then
+        for i = 1, lCount do
+            local key = lKeys[i]
+            local amount = stats[key]
+            if amount then
+                local val = amount * lVals[i]
+                points = points + val
+                if parts then parts[key] = val end
+            end
+        end
+    else
+        for key, worth in pairs(profile.linear) do
+            local amount = stats[key]
+            if amount then
+                points = points + amount * worth
+                if parts then parts[key] = amount * worth end
+            end
         end
     end
 
     local wpndmg = stats.wpndmg
-    if wpndmg and wpndmg ~= 0 and not (profile.spec and profile.spec.values and profile.spec.values.feral) then
-        local ref = Rules.model.refSpeed
-        local equipLoc = totals.equipLoc or {}
-        local mainRef = equipLoc.main == "INVTYPE_2HWEAPON" and ref.main2h or ref.main1h
-        local wDmgPts = wpndmg * ((profile.dps.main or 0) / mainRef
-            + (totals.offWeapon and ((profile.dps.off or 0) / ref.off) or 0))
+    if wpndmg and wpndmg ~= 0 then
+        local feralSpd = Rules.feralFormSpeed and Rules.feralFormSpeed[profile.key]
+        local wDmgPts = 0
+        if feralSpd and feralSpd > 0 then
+            wDmgPts = wpndmg * ((profile.dps.main or 0) / feralSpd)
+        else
+            local ref = Rules.model.refSpeed
+            local equipLoc = totals.equipLoc or {}
+            local mainRef = equipLoc.main == "INVTYPE_2HWEAPON" and ref.main2h or ref.main1h
+            local isWandClass = Rules.wandClasses and Rules.wandClasses[profile.class]
+            wDmgPts = wpndmg * ((profile.dps.main or 0) / mainRef
+                + (totals.offWeapon and ((profile.dps.off or 0) / ref.off) or 0)
+                + (((profile.dps.ranged or 0) > 0 and not isWandClass) and ((profile.dps.ranged or 0) / ref.ranged) or 0))
+        end
         points = points + wDmgPts
         if parts and wDmgPts ~= 0 then parts.wpndmg = wDmgPts end
     end
@@ -490,6 +602,7 @@ function Score.Points(profile, totals, base, into, wantParts)
     local effectPts, effHit, effSpellHit, effExp, effDef = 0, 0, 0, 0, 0
     local itemsList = totals.items
     local effMod = ns.Effects
+    local effLinear = profile.effectLinear or profile.linear
     local forever = ns.Forever
     local condCtx
     if forever and ns.db and (ns.db.foreverBiome ~= "auto" or ns.db.foreverCreature ~= "all") then
@@ -501,23 +614,73 @@ function Score.Points(profile, totals, base, into, wantParts)
         }
     end
     if itemsList and (effMod or condCtx) then
+        local effCache
+        if effMod then
+            if profile._effMod ~= effMod then
+                profile._effMod = effMod
+                profile._effCache = {}
+            end
+            effCache = profile._effCache
+        end
         for i = 1, #itemsList do
             local pair = itemsList[i]
             if effMod then
-                local es = effMod.StatsFor(pair.rec, pair.slot, profile)
-                if es then
-                    for k, v in pairs(es) do
-                        if k == "hit" then
-                            effHit = effHit + v
-                        elseif k == "spellHit" then
-                            effSpellHit = effSpellHit + v
-                        elseif k == "expertise" then
-                            effExp = effExp + v
-                        elseif k == "def" then
-                            effDef = effDef + v
+                local rec = pair.rec
+                local rid = rec and rec.id
+                if type(rid) == "number" then
+                    local ekey = rid * 2 + (pair.slot == 17 and 1 or 0)
+                    local cached = effCache[ekey]
+                    if cached == nil then
+                        local es = effMod.StatsFor(rec, pair.slot, profile)
+                        if es then
+                            local ep, eh, esh, ee, ed = 0, 0, 0, 0, 0
+                            for k, v in pairs(es) do
+                                if k == "hit" then
+                                    eh = eh + v
+                                elseif k == "spellHit" then
+                                    esh = esh + v
+                                elseif k == "expertise" then
+                                    ee = ee + v
+                                elseif k == "def" then
+                                    ed = ed + v
+                                else
+                                    local worth = effLinear[k]
+                                    if worth then ep = ep + v * worth end
+                                end
+                            end
+                            if ep ~= 0 or eh ~= 0 or esh ~= 0 or ee ~= 0 or ed ~= 0 then
+                                cached = { ep, eh, esh, ee, ed }
+                            else
+                                cached = false
+                            end
                         else
-                            local worth = profile.linear[k]
-                            if worth then effectPts = effectPts + v * worth end
+                            cached = false
+                        end
+                        effCache[ekey] = cached
+                    end
+                    if cached then
+                        effectPts = effectPts + cached[1]
+                        effHit = effHit + cached[2]
+                        effSpellHit = effSpellHit + cached[3]
+                        effExp = effExp + cached[4]
+                        effDef = effDef + cached[5]
+                    end
+                else
+                    local es = effMod.StatsFor(rec, pair.slot, profile)
+                    if es then
+                        for k, v in pairs(es) do
+                            if k == "hit" then
+                                effHit = effHit + v
+                            elseif k == "spellHit" then
+                                effSpellHit = effSpellHit + v
+                            elseif k == "expertise" then
+                                effExp = effExp + v
+                            elseif k == "def" then
+                                effDef = effDef + v
+                            else
+                                local worth = effLinear[k]
+                                if worth then effectPts = effectPts + v * worth end
+                            end
                         end
                     end
                 end
@@ -529,8 +692,8 @@ function Score.Points(profile, totals, base, into, wantParts)
     end
     points = points + effectPts
 
-    local dpsPoints = weaponHandPoints(profile, totals)
-    points = points + dpsPoints
+    local weaponTotal, dpsPart, speedPart, typePart = weaponHandPoints(profile, totals)
+    points = points + weaponTotal
 
     local rating = (stats.hit or 0) + effHit
     local pureSpellRating = (stats.spellHit or 0) + effSpellHit
@@ -542,12 +705,28 @@ function Score.Points(profile, totals, base, into, wantParts)
     local hitPoints, spellPoints = 0, 0
     local spellCap = caps.spellHit
     local spellHit = (rating + pureSpellRating) * capped.spellHit.per
+    local enforced = caps.enforced ~= false
 
-    if hitCaps.melee and hitCaps.spell then
+    if not enforced then
+        if hitCaps.melee and hitCaps.spell then
+            hitPoints = hit * max(capped.hit.below, capped.spellHit.below)
+            if pureSpellRating ~= 0 then
+                spellPoints = pureSpellRating * capped.spellHit.per * capped.spellHit.below
+            end
+        elseif hitCaps.melee or hitCaps.ranged then
+            hitPoints = hit * capped.hit.below
+            if pureSpellRating ~= 0 and capped.spellHit.below > 0 then
+                spellPoints = pureSpellRating * capped.spellHit.per * capped.spellHit.below
+            end
+        elseif hitCaps.spell then
+            spellPoints = spellHit * capped.spellHit.below
+        end
+    elseif hitCaps.melee and hitCaps.spell then
         local hi = max(capped.hit.below, capped.spellHit.below)
         local lo = min(hi, capped.hit.over > 0 and capped.hit.over or capped.spellHit.below)
         local c1, c2 = min(cap, spellCap), max(cap, spellCap)
-        hitPoints = steps(base.hit + hit, c1, c2, hi, lo) - steps(base.hit, c1, c2, hi, lo)
+        local mid = (spellCap < cap) and max(0, hi - lo) or lo
+        hitPoints = steps(base.hit + hit, c1, c2, hi, mid) - steps(base.hit, c1, c2, hi, mid)
         if pureSpellRating ~= 0 then
             local curS = base.spellHit + hit
             local addS = pureSpellRating * capped.spellHit.per
@@ -563,27 +742,35 @@ function Score.Points(profile, totals, base, into, wantParts)
                 - steps(base.spellHit, spellCap, huge, capped.spellHit.below, capped.spellHit.over)
         end
     elseif hitCaps.spell then
-        local penAsHit = 0
-        if profile.penHit and profile.penHit > 0 then
-            penAsHit = ((base.spellPen or 0) + (stats.spellPen or 0)) / profile.penHit
-        end
-        local baseS = base.spellHit + (profile.penHit and ((base.spellPen or 0) / profile.penHit) or 0)
-        local gearS = spellHit + (profile.penHit and ((stats.spellPen or 0) / profile.penHit) or 0)
+        local penHit = profile.penHit
+        local baseS = base.spellHit + ((penHit and penHit > 0) and ((base.spellPen or 0) / penHit) or 0)
+        local gearS = spellHit + ((penHit and penHit > 0) and ((stats.spellPen or 0) / penHit) or 0)
         spellPoints = steps(baseS + gearS, spellCap, huge, capped.spellHit.below, capped.spellHit.over)
             - steps(baseS, spellCap, huge, capped.spellHit.below, capped.spellHit.over)
-        if penAsHit > 0 and stats.spellPen and profile.linear.spellPen then
+        if penHit and penHit > 0 and stats.spellPen and stats.spellPen ~= 0 and profile.linear.spellPen then
             points = points - stats.spellPen * profile.linear.spellPen
+            if parts then parts.spellPen = nil end
         end
     end
 
     local expertise = ((stats.expertise or 0) + effExp) * capped.expertise.per
     local soft, hard = caps.expertise.soft, caps.expertise.hard
-    local expertisePoints = steps(base.expertise + expertise, soft, hard, capped.expertise.below, capped.expertise.over)
-        - steps(base.expertise, soft, hard, capped.expertise.below, capped.expertise.over)
+    local expertisePoints
+    if not enforced or soft == huge then
+        expertisePoints = expertise * capped.expertise.below
+    else
+        expertisePoints = steps(base.expertise + expertise, soft, hard, capped.expertise.below, capped.expertise.over)
+            - steps(base.expertise, soft, hard, capped.expertise.below, capped.expertise.over)
+    end
 
     local defense = ((stats.def or 0) + effDef) * capped.def.per
-    local defensePoints = steps(base.defense + defense, caps.defense, huge, capped.def.below, capped.def.over)
-        - steps(base.defense, caps.defense, huge, capped.def.below, capped.def.over)
+    local defensePoints
+    if not enforced or caps.defense == huge then
+        defensePoints = defense * capped.def.below
+    else
+        defensePoints = steps(base.defense + defense, caps.defense, huge, capped.def.below, capped.def.over)
+            - steps(base.defense, caps.defense, huge, capped.def.below, capped.def.over)
+    end
 
     points = points + hitPoints + spellPoints + expertisePoints + defensePoints
 
@@ -598,7 +785,9 @@ function Score.Points(profile, totals, base, into, wantParts)
     detail.spellHit, detail.spellCap = spellHit, spellCap
     detail.expertise, detail.defense = base.expertise + expertise, base.defense + defense
     if parts then
-        if dpsPoints ~= 0 then parts.dps = dpsPoints end
+        if dpsPart ~= 0 then parts.dps = dpsPart end
+        if speedPart ~= 0 then parts.speed = speedPart end
+        if typePart ~= 0 then parts.weaponType = typePart end
         if effectPts ~= 0 then parts.effects = effectPts end
         if hitPoints ~= 0 then parts.hit = hitPoints end
         if spellPoints ~= 0 then parts.spellHit = spellPoints end
@@ -606,6 +795,11 @@ function Score.Points(profile, totals, base, into, wantParts)
         if defensePoints ~= 0 then parts.def = defensePoints end
     end
     return points, detail
+end
+
+local function capNumberText(val)
+    if val == floor(val) then return ("%d"):format(val) end
+    return ("%.1f"):format(val)
 end
 
 function Score.Explain(profile, totals)
@@ -620,31 +814,50 @@ function Score.Explain(profile, totals)
     else
         label = ns.T("주문력 기준", "in spell power")
     end
+    local powerText
+    if caps.enforced ~= false then
+        local preset = Rules.capPresets and (Rules.capPresets[caps.preset] or Rules.capPresets.raid) or nil
+        local presetName = preset and ns.T(preset.ko, preset.en) or ""
+        local lvText = ns.F("레벨 %d 기준", "Based on level %d", profile.level)
+        powerText = presetName ~= "" and (lvText .. " · " .. presetName) or lvText
+    else
+        local br = profile.bracket or Rules.LevelBracket(profile.spec, profile.level)
+        powerText = ns.F("레벨 구간 %d~%d", "Level bracket %d-%d", br.from, br.upTo)
+    end
     rows[#rows + 1] = { kind = "power", label = label, value = profile.power, scale = profile.scale,
-        assumed = profile.assumed, level = profile.level, text = ns.F("레벨 %d 기준", "Based on level %d", profile.level) }
+        assumed = profile.assumed, level = profile.level, preset = caps.preset, text = powerText }
+
+    if profile.role == "tank" and type(profile.threatShare) == "number" then
+        local threatPct = floor(profile.threatShare * 100 + 0.5)
+        local survPct = 100 - threatPct
+        rows[#rows + 1] = { kind = "tank", key = "threatShare", threatShare = profile.threatShare,
+            text = ns.F("위협 %d%% / 생존 %d%%", "Threat %d%% / Survival %d%%", threatPct, survPct) }
+    end
 
     local _, detail
     if type(totals) == "table" then _, detail = Score.Points(profile, totals, base) end
-    if values.hit then
-        local now = base.hit + (detail and profile.capped.hit.per * (totals.stats.hit or 0) or 0)
-        rows[#rows + 1] = { kind = "cap", key = "hit", value = now, cap = caps.hit.cap, second = caps.hit.second,
-            text = ns.F("적중 %.1f%% / 상한 %d%%", "Hit %.1f%% / cap %d%%", now, caps.hit.cap) }
-    end
-    if values.spellHit then
-        local now = base.spellHit + (detail and detail.spellHit or 0)
-        rows[#rows + 1] = { kind = "cap", key = "spellHit", value = now, cap = caps.spellHit,
-            text = ns.F("주문 적중 %.1f%% / 상한 %d%%", "Spell hit %.1f%% / cap %d%%", now, caps.spellHit) }
-    end
-    if values.exp then
-        local now = detail and detail.expertise or base.expertise
-        rows[#rows + 1] = { kind = "cap", key = "expertise", value = now, cap = caps.expertise.soft,
-            second = caps.expertise.hard,
-            text = ns.F("숙련 %.1f%% / %.1f%%", "Expertise %.1f%% / %.1f%%", now, caps.expertise.soft) }
-    end
-    if values.def and caps.defense < huge then
-        local now = detail and detail.defense or base.defense
-        rows[#rows + 1] = { kind = "cap", key = "def", value = now, cap = caps.defense,
-            text = ns.F("방어 숙련 %d / %d", "Defense %d / %d", floor(now), caps.defense) }
+    if caps.enforced ~= false then
+        if values.hit and caps.hit.cap < huge then
+            local now = base.hit + (detail and profile.capped.hit.per * (totals.stats.hit or 0) or 0)
+            rows[#rows + 1] = { kind = "cap", key = "hit", value = now, cap = caps.hit.cap, second = caps.hit.second,
+                text = ns.F("적중 %.1f%% / 상한 %s%%", "Hit %.1f%% / cap %s%%", now, capNumberText(caps.hit.cap)) }
+        end
+        if values.spellHit and caps.spellHit < huge then
+            local now = base.spellHit + (detail and detail.spellHit or 0)
+            rows[#rows + 1] = { kind = "cap", key = "spellHit", value = now, cap = caps.spellHit,
+                text = ns.F("주문 적중 %.1f%% / 상한 %s%%", "Spell hit %.1f%% / cap %s%%", now, capNumberText(caps.spellHit)) }
+        end
+        if values.exp and caps.expertise.soft < huge then
+            local now = detail and detail.expertise or base.expertise
+            rows[#rows + 1] = { kind = "cap", key = "expertise", value = now, cap = caps.expertise.soft,
+                second = caps.expertise.hard,
+                text = ns.F("숙련 %.1f%% / %.1f%%", "Expertise %.1f%% / %.1f%%", now, caps.expertise.soft) }
+        end
+        if values.def and caps.defense < huge then
+            local now = detail and detail.defense or base.defense
+            rows[#rows + 1] = { kind = "cap", key = "def", value = now, cap = caps.defense,
+                text = ns.F("방어 숙련 %d / %d", "Defense %d / %d", floor(now), caps.defense) }
+        end
     end
 
     local list = {}
@@ -794,6 +1007,7 @@ end
 Core.On("CHARACTER_POINTS_CHANGED", talentsChanged)
 Core.On("PLAYER_TALENT_UPDATE", talentsChanged)
 Core.On("TRAIT_CONFIG_UPDATED", talentsChanged)
+Core.On("ACTIVE_COMBAT_CONFIG_CHANGED", talentsChanged)
 Core.On("PLAYER_REGEN_ENABLED", function()
 
     if facts and facts.incomplete then bump() end
