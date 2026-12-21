@@ -2596,23 +2596,29 @@ eventFrame:SetScript("OnEvent", function(_, event, arg1, arg2)
         end)
     elseif event == "GET_ITEM_INFO_RECEIVED" or event == "ITEM_DATA_LOAD_RESULT" then
         local rec = ns.index[arg1]
-        local refreshRank = (ns.pendingRankItems and ns.pendingRankItems[arg1])
+        local wasReq = requested[arg1] ~= nil
+        local inPending = ns.pendingRankItems and ns.pendingRankItems[arg1]
+        local refreshRank = inPending
             or (arg2 == true and type(rec) == "table" and (dead[arg1] or not rec.name))
         if arg2 == true then
-            requested[arg1], attempts[arg1] = nil, nil
-            GearScoringEngine.unmarkMissing(arg1)
-            GearScoringEngine.invalidateItemCaches(arg1)
-        elseif arg2 == false and requested[arg1] and (attempts[arg1] or 0) >= 3 then
+            if wasReq or rec or inPending or statsLinks[arg1] or tooltipStatsByID[arg1] or dead[arg1] then
+                requested[arg1], attempts[arg1] = nil, nil
+                GearScoringEngine.unmarkMissing(arg1)
+                GearScoringEngine.invalidateItemCaches(arg1)
+            end
+        elseif arg2 == false and wasReq and (attempts[arg1] or 0) >= 3 then
             GearScoringEngine.markMissing(arg1)
         end
         if refreshRank and GearScoringEngine.ranksVisible() then
             ns:ScheduleRefresh(0.25)
         end
-        if ns.HandleItemInfoReceived then ns.HandleItemInfoReceived(arg1, arg2) end
+        if ns.HandleItemInfoReceived and (wasReq or rec or inPending or (ns.frame and ns.frame:IsShown())) then
+            ns.HandleItemInfoReceived(arg1, arg2)
+        end
     elseif event == "QUEST_TURNED_IN" then
         ns:ScheduleRefresh(0.8)
     elseif event == "QUEST_DATA_LOAD_RESULT" then
-        ns:ScheduleUIUpdate()
+        if ns.frame and ns.frame:IsShown() then ns:ScheduleUIUpdate() end
     elseif event == "PLAYER_LEVEL_UP" then
         C_Timer.After(0.5, function() ns:Refresh(true) end)
     elseif event == "PLAYER_EQUIPMENT_CHANGED" or event == "BAG_UPDATE_DELAYED" or TALENT_EVENTS[event] then

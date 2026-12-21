@@ -74,4 +74,5 @@ Next\Search.lua
 Next\TryOn.lua
 Next\Export.lua
 Next\ForeverExtras.lua
+Next\LootRollBadge.lua
 Next\Commands.lua

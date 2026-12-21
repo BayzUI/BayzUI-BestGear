@@ -1861,25 +1861,42 @@ local function ensureDockPanel()
         f.tankPills[i] = pill
     end
 
-    local function makeBtn(y, labelText, tone, onClick)
+    local function makeBtn(y, labelText, tone, tipKo, tipEn, onClick)
         local b = createLookButton(f, 188, 24, labelText, tone)
         b:SetPoint("TOPLEFT", f, "TOPLEFT", 10, y)
         b:SetScript("OnClick", onClick)
+        b:HookScript("OnEnter", function(self)
+            if not GameTooltip then return end
+            pcall(GameTooltip.SetOwner, GameTooltip, self, "ANCHOR_RIGHT")
+            pcall(GameTooltip.SetText, GameTooltip, labelText, ACCENT[1], ACCENT[2], ACCENT[3])
+            pcall(GameTooltip.AddLine, GameTooltip, textT(tipKo, tipEn), 0.88, 0.93, 0.97, true)
+            if GameTooltip.AddDoubleLine then pcall(GameTooltip.AddDoubleLine, GameTooltip, " ", "BayzUI - Best Gear", 0, 0, 0, 0.5, 0.5, 0.5) end
+            pcall(GameTooltip.Show, GameTooltip)
+            if _G.BayzUITooltipTagSizer and _G.BayzUITooltipTagSizer.Refit then pcall(_G.BayzUITooltipTagSizer.Refit, GameTooltip) end
+        end)
+        b:HookScript("OnLeave", function(self)
+            if GameTooltip and (not GameTooltip.IsOwned or GameTooltip:IsOwned(self)) then pcall(GameTooltip.Hide, GameTooltip) end
+        end)
         return b
     end
-    f.btnOpen = makeBtn(-140, textT("추천 장비 창 (/bzgear)", "Open Gear Finder (/bzgear)"), "gold", function()
+    f.btnOpen = makeBtn(-140, textT("추천 장비 창 (/bzgear)", "Open Gear Finder (/bzgear)"), "gold",
+        "슬롯별 추천 장비·득템처 비교 창을 엽니다.", "Opens the BestGear slot & drop comparison window.", function()
         if ns.Window and ns.Window.Toggle then ns.Window.Toggle() end
     end)
-    f.btnEquip = makeBtn(-168, textT("가방 최적 장비 착용", "Auto-Equip Best"), "green", function()
+    f.btnEquip = makeBtn(-168, textT("가방 최적 장비 착용", "Auto-Equip Best"), "green",
+        "가방에서 현재 특성에 가장 높은 점수 장비를 비전투 중 자동으로 착용합니다.", "Automatically equips your highest-scoring bag upgrades out of combat.", function()
         if ns.Recommend and ns.Recommend.EquipBest then ns.Recommend.EquipBest() end
     end)
-    f.btnWish = makeBtn(-196, textT("위시리스트 보기", "Wish List"), "steel", function()
+    f.btnWish = makeBtn(-196, textT("위시리스트 보기", "Wish List"), "steel",
+        "등록해 둔 목표 장비와 드랍 출처를 한눈에 확인합니다.", "View your tracked wishlist items and their drop sources.", function()
         Forever.OpenWishlistModal()
     end)
-    f.btnSim = makeBtn(-224, textT("장비 JSON 내보내기", "Gear JSON Export"), "steel", function()
+    f.btnSim = makeBtn(-224, textT("장비 JSON 내보내기", "Gear JSON Export"), "steel",
+        "현재 착용 장비 데이터를 시뮬레이터용 JSON으로 복사합니다.", "Exports your equipped gear as simulator-ready JSON.", function()
         Forever.OpenSimExportModal()
     end)
-    f.btnHide = makeBtn(-252, textT("도킹 패널 숨기기", "Hide Dock"), "steel", function()
+    f.btnHide = makeBtn(-252, textT("도킹 패널 숨기기", "Hide Dock"), "steel",
+        "캐릭터 창 옆 도킹 패널을 숨깁니다. (/bzgear 설정에서 다시 켤 수 있습니다)", "Hides the character-window side dock. (Re-enable in /bzgear settings)", function()
         if ns.db then ns.db.dockSidePanel = false end
         f:Hide()
     end)

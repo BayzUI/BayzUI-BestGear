@@ -26,7 +26,7 @@ local TOPIC = {
     auction = "filters", unknownItems = "filters", currencyOffers = "filters", reputationOffers = "filters",
     rankOffers = "filters",
     minChance = "filters", perSlot = "filters",
-    itemTooltip = "tooltip", showEquipCompare = "tooltip",
+    itemTooltip = "tooltip", showEquipCompare = "tooltip", lootRollBadge = "tooltip",
     iconShown = "icon", learn = "learn", learnNotify = "learn", mainAlpha = "look",
     capPreset = "score",
 }
@@ -209,6 +209,7 @@ local NAMES = {
     recommended = { "추천순 (기본)", "Recommended (default)" },
     sortNote = { "여러 개를 고르면 합계가 큰 순서", "Several checked: sorted by their total" },
     itemTooltip = { "아이템 툴팁에 획득처 표시", "Show sources in item tooltips" },
+    lootRollBadge = { "주사위 굴림 창에 업그레이드 % 표시", "Show upgrade % on loot roll frames" },
     showEquipCompare = { "착용 장비 비교 툴팁 자동 표시", "Auto-compare equipped gear" },
     iconShown = { "화면에 아이콘 표시", "Show on-screen icon" },
     learn = { "획득처 자동 기록", "Record sources automatically" },
@@ -243,6 +244,8 @@ local TIPS = {
         "Resets to your level -10 ~ your level. Follows you as you level up." },
     itemTooltip = { "가방·채팅 링크·상인 창 등 게임의 아이템 툴팁에 이 애드온이 아는 획득처와 BiS 여부를 붙입니다.",
         "Adds the sources this addon knows and the BiS mark to the game's item tooltips (bags, chat links, vendors and so on)." },
+    lootRollBadge = { "던전·공격대 주사위 굴림 창 아래에 내 특성별 업그레이드 비율을 바로 표시합니다.",
+        "Shows your spec upgrade percentage right under dungeon and raid loot roll frames." },
     showEquipCompare = {
         "아이템에 마우스를 올리면 Shift 키를 누르지 않아도 현재 착용 중인 장비 비교 툴팁을 나란히 표시합니다.",
         "Automatically displays your currently equipped item comparison tooltip side-by-side without holding Shift." },
@@ -553,6 +556,7 @@ local function describe()
     local general = { key = "general", text = { "기본 설정", "General" }, sections = {
         { column = 1, text = { "툴팁", "Tooltips" }, rows = {
             onOff("itemTooltip"),
+            onOff("lootRollBadge"),
 
             { kind = "toggle", key = "showEquipCompare", text = NAMES.showEquipCompare, tip = TIPS.showEquipCompare,
               enabled = function() return O.CompareOwner() == nil end,
