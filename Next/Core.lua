@@ -11,7 +11,7 @@ local Core = {}
 ns.Core = Core
 _G.BayzUI_BestGear = ns
 
-Core.budget = { normal = 6, combat = 1, front = 14, frontShare = 0.35, frontMost = 18 }
+Core.budget = { normal = 2.5, combat = 1, front = 14, frontShare = 0.35, frontMost = 18 }
 
 local function isSecret(v)
     return type(issecretvalue) == "function" and issecretvalue(v) == true
@@ -319,7 +319,7 @@ end
 
 function Core.Spent() return spentBy, jobFrames end
 
-local function runJobs(now, inCombat)
+local function runJobs(now, inCombat, frameBegan)
     local count = #jobs
     jobFrames = jobFrames + 1
     for i = 1, count do turn[i] = jobs[i] end
@@ -332,8 +332,12 @@ local function runJobs(now, inCombat)
         local wide = min(frameMs * (budget.frontShare or 0), budget.frontMost or share)
         if wide > share then share = wide end
     end
-    local began = clock()
+    local began = frameBegan or clock()
     local deadline = began + share
+    if not inCombat and fronts == 0 and clock() >= deadline then
+        for i = 1, count do turn[i] = nil end
+        return
+    end
 
     local others = false
     for i = 1, count do
@@ -385,12 +389,13 @@ end
 
 step = function(_, elapsed)
     local now = GetTime()
+    local frameBegan = clock()
     if type(elapsed) == "number" and elapsed > 0 and elapsed < 1 then
         local ms = elapsed * 1000
         frameMs = frameMs > 0 and (frameMs + (ms - frameMs) * 0.2) or ms
     end
     if waiting > 0 or #deferred > 0 then runDeferred(now) end
-    if #jobs > 0 then runJobs(now, Core.InCombat()) end
+    if #jobs > 0 then runJobs(now, Core.InCombat(), frameBegan) end
     drive()
 end
 

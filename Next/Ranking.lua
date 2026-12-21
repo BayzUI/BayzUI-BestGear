@@ -761,7 +761,7 @@ local function walk(job, result, token, ctx, list, extra, take)
     while i <= count and reqOf(list[i]) <= 0 do
         local heavy = take(list[i], extra)
         steps = steps + (heavy and 4 or 1)
-        if steps >= 16 then
+        if steps >= 4 then
             steps = 0
             job:Pause()
             if result.token ~= token then return false end
@@ -774,7 +774,7 @@ local function walk(job, result, token, ctx, list, extra, take)
         if reqOf(id) > ctx.upper then break end
         local heavy = take(id, extra)
         steps = steps + (heavy and 4 or 1)
-        if steps >= 16 then
+        if steps >= 4 then
             steps = 0
             job:Pause()
             if result.token ~= token then return false end
@@ -839,6 +839,8 @@ local function buildNow(job, result, task)
         end
     end
 
+    if result.token ~= token or (not ctx.other and Outfit.Worn() ~= ctx.outfit) then return false end
+    job:Pause()
     if result.token ~= token or (not ctx.other and Outfit.Worn() ~= ctx.outfit) then return false end
 
     result.rows, result.future, result.keys, result.ties, result.held = rows, future, keys, ties, held
@@ -907,6 +909,8 @@ local function patch(job, result, task)
         end
     end
     result.patching = nil
+    job:Pause()
+    if result.token ~= token then return false end
     settle(result, ctx)
     announce(result)
     return true

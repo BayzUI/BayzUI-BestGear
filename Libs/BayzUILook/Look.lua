@@ -88,7 +88,7 @@
 -- * Every texture made here belongs to the frame it was asked for and never takes the mouse.
 -- * A newer version adds; it never renames or takes away.
 local ADDON_NAME, ns = ...
-local LIB_VERSION = 13
+local LIB_VERSION = 14
 
 local _bzExisting = rawget(_G, "BayzUILook")
 if type(_bzExisting) == "table" then
@@ -735,6 +735,220 @@ function Rim:SetShown(on)
     for _, t in ipairs(self.parts) do t:SetShown(on) end
 end
 
+-----------------------------------------------------------------------------
+-- Shared BayzUI Window Focus (MRU Z-order) & Off-Screen Drag Manager.
+-- Unifies top-level movable BayzUI windows on HIGH strata, brings the most
+-- recently clicked/shown/dragged window cleanly to the front, and disables
+-- screen-edge clamping so windows can be dragged partially off-screen.
+-----------------------------------------------------------------------------
+do
+    local wm = rawget(_G, "BayzUI_WindowManager")
+    if type(wm) ~= "table" then
+        wm = {}
+        _G.BayzUI_WindowManager = wm
+    end
+    wm.order = type(wm.order) == "table" and wm.order or {}
+    wm.set = type(wm.set) == "table" and wm.set or {}
+    wm.hooked = type(wm.hooked) == "table" and wm.hooked or {}
+    wm.version = LIB_VERSION
+
+    local ALLOWED_STRATA = { MEDIUM = true, HIGH = true, DIALOG = true }
+
+    local function isSecretVal(v)
+        local fn = rawget(_G, "issecretvalue")
+        if type(fn) == "function" then
+            local ok, res = pcall(fn, v)
+            if ok and res then return true end
+        end
+        return false
+    end
+
+    local function canTouch(frame)
+        if type(frame) ~= "table" then return false end
+        local ic = rawget(_G, "InCombatLockdown")
+        if type(ic) == "function" and ic() then
+            if type(frame.IsProtected) == "function" then
+                local ok, prot = pcall(frame.IsProtected, frame)
+                if not ok or prot then return false end
+            end
+        end
+        return true
+    end
+
+    local function isEligible(frame, opts)
+        if type(frame) ~= "table" or not frame.SetFrameStrata then return false end
+        if frame.bzNoWindowFocus then return false end
+        if opts and opts.force then return true end
+        local uiParent = rawget(_G, "UIParent")
+        if uiParent and type(frame.GetParent) == "function" then
+            local ok, par = pcall(frame.GetParent, frame)
+            if not ok or par ~= uiParent then return false end
+        end
+        if type(frame.IsMovable) == "function" then
+            local ok, mov = pcall(frame.IsMovable, frame)
+            if not ok or not mov then return false end
+        else
+            return false
+        end
+        if type(frame.GetFrameStrata) == "function" then
+            local ok, st = pcall(frame.GetFrameStrata, frame)
+            if ok and type(st) == "string" and not ALLOWED_STRATA[st] then
+                return false
+            end
+        end
+        local w = type(frame.GetWidth) == "function" and tonumber((select(2, pcall(frame.GetWidth, frame)))) or 0
+        local h = type(frame.GetHeight) == "function" and tonumber((select(2, pcall(frame.GetHeight, frame)))) or 0
+        if (w > 0 and w < 180) or (h > 0 and h < 120) then return false end
+        return true
+    end
+
+    local function bringToFront(frame)
+        if not frame or not wm.set[frame] then return false end
+        local order = wm.order
+        for i = #order, 1, -1 do
+            if order[i] == frame then
+                table.remove(order, i)
+                break
+            end
+        end
+        order[#order + 1] = frame
+        if not canTouch(frame) then return false end
+        local slot = 0
+        for i = 1, #order do
+            local f = order[i]
+            local shown = f and type(f.IsShown) == "function" and select(2, pcall(f.IsShown, f))
+            if shown and canTouch(f) then
+                slot = slot + 1
+                pcall(f.SetFrameStrata, f, f.bzWindowStrata or "HIGH")
+                if type(f.SetFrameLevel) == "function" then
+                    pcall(f.SetFrameLevel, f, 20 + (slot - 1) * 40)
+                end
+            end
+        end
+        if type(frame.Raise) == "function" then pcall(frame.Raise, frame) end
+        return true
+    end
+
+    local function findManagedAncestor(node)
+        local cur, depth = node, 0
+        while type(cur) == "table" and not isSecretVal(cur) and depth < 16 do
+            if wm.set[cur] then return cur end
+            local gp = cur.GetParent
+            if type(gp) ~= "function" then break end
+            local okP, par = pcall(gp, cur)
+            if not okP or isSecretVal(par) or par == cur then break end
+            cur = par
+            depth = depth + 1
+        end
+        return nil
+    end
+
+    local function resolveClickedWindow()
+        local fociFn = rawget(_G, "GetMouseFoci")
+        if type(fociFn) == "function" then
+            local ok, list = pcall(fociFn)
+            if ok and type(list) == "table" and not isSecretVal(list) then
+                local top = list[1]
+                if top ~= nil then return findManagedAncestor(top) end
+                return nil
+            end
+        end
+        local focusFn = rawget(_G, "GetMouseFocus")
+        if type(focusFn) == "function" then
+            local ok, cur = pcall(focusFn)
+            if ok and type(cur) == "table" and not isSecretVal(cur) then
+                return findManagedAncestor(cur)
+            end
+            return nil
+        end
+        local best, bestLvl = nil, -1
+        for i = 1, #wm.order do
+            local f = wm.order[i]
+            if f and type(f.IsShown) == "function" and select(2, pcall(f.IsShown, f))
+                and type(f.IsMouseOver) == "function" and select(2, pcall(f.IsMouseOver, f)) then
+                local lvl = type(f.GetFrameLevel) == "function" and (tonumber(select(2, pcall(f.GetFrameLevel, f))) or 0) or i
+                if lvl >= bestLvl then best, bestLvl = f, lvl end
+            end
+        end
+        return best
+    end
+
+    local function ensureWatcher()
+        if wm.watcher then return end
+        local cf = rawget(_G, "CreateFrame")
+        if type(cf) ~= "function" then return end
+        local ok, w = pcall(cf, "Frame")
+        if not ok or not w then return end
+        wm.watcher = w
+        w:SetScript("OnEvent", function()
+            local hit = resolveClickedWindow()
+            if hit then bringToFront(hit) end
+        end)
+        pcall(w.RegisterEvent, w, "GLOBAL_MOUSE_DOWN")
+    end
+
+    local function enroll(frame, opts)
+        if not isEligible(frame, opts) then return false end
+        ensureWatcher()
+        if opts and type(opts.strata) == "string" then
+            frame.bzWindowStrata = opts.strata
+        elseif not frame.bzWindowStrata then
+            frame.bzWindowStrata = "HIGH"
+        end
+        if opts and opts.keepClamped then frame.bzKeepClamped = true end
+        if canTouch(frame) then
+            pcall(frame.SetFrameStrata, frame, frame.bzWindowStrata)
+            if type(frame.SetToplevel) == "function" then pcall(frame.SetToplevel, frame, true) end
+            if not frame.bzKeepClamped and type(frame.SetClampedToScreen) == "function" then
+                pcall(frame.SetClampedToScreen, frame, false)
+            end
+        end
+        if not wm.set[frame] then
+            wm.set[frame] = true
+            wm.order[#wm.order + 1] = frame
+            if type(frame.HookScript) == "function" then
+                pcall(frame.HookScript, frame, "OnDragStart", function(self)
+                    bringToFront(self)
+                end)
+            end
+        end
+        if type(frame.IsShown) == "function" and select(2, pcall(frame.IsShown, frame)) then
+            bringToFront(frame)
+        end
+        return true
+    end
+
+    local function watchFrame(frame, opts)
+        if type(frame) ~= "table" or frame.bzNoWindowFocus then return false end
+        local enrolled = enroll(frame, opts)
+        if not wm.hooked[frame] and type(frame.HookScript) == "function" then
+            local uiParent = rawget(_G, "UIParent")
+            local isTop = (opts and opts.force) or (not uiParent)
+                or (type(frame.GetParent) == "function" and select(2, pcall(frame.GetParent, frame)) == uiParent)
+            if isTop then
+                wm.hooked[frame] = true
+                local savedOpts = opts
+                pcall(frame.HookScript, frame, "OnShow", function(self)
+                    if wm.set[self] then
+                        if canTouch(self) and not self.bzKeepClamped and type(self.SetClampedToScreen) == "function" then
+                            pcall(self.SetClampedToScreen, self, false)
+                        end
+                        bringToFront(self)
+                    else
+                        enroll(self, savedOpts)
+                    end
+                end)
+            end
+        end
+        return enrolled
+    end
+
+    wm.Register = watchFrame
+    wm.BringToFront = bringToFront
+    lib.ManageWindow = watchFrame
+    lib.BringToFront = bringToFront
+end
+
 function lib.WindowRim(host, accent)
     if not host or not host.CreateTexture then return end
     local current = host.bzWoWWindowRim
@@ -743,6 +957,7 @@ function lib.WindowRim(host, accent)
             current.accent, current.hasAccent, current.lit = accent, true, nil
             current:SetLit(false)
         end
+        if lib.ManageWindow then lib.ManageWindow(host) end
         return current
     end
     local hasAccent = type(accent) == "table" and tonumber(accent[1]) ~= nil
@@ -765,6 +980,7 @@ function lib.WindowRim(host, accent)
 
     rim:SetLit(false)
     host.bzWoWWindowRim = rim
+    if lib.ManageWindow then lib.ManageWindow(host) end
     return rim
 end
 
@@ -808,7 +1024,8 @@ function lib.SubWindow(frame, opts)
         or (type(opts.addon) == "string" and lib.Accent(opts.addon))
         or COLORS.blue
     local headH = tonumber(opts.headerHeight) or 34
-    if frame.SetClampedToScreen then frame:SetClampedToScreen(true) end
+    if frame.SetClampedToScreen then frame:SetClampedToScreen(opts.clamped == true) end
+    if opts.clamped == true then frame.bzKeepClamped = true end
     local sw = frame.bzSubWindow
     if not sw then
         sw = {}
@@ -847,6 +1064,7 @@ function lib.SubWindow(frame, opts)
             if header.RegisterForDrag then header:RegisterForDrag("LeftButton") end
             if header.SetScript then
                 header:SetScript("OnDragStart", function()
+                    if lib.BringToFront then lib.BringToFront(frame) end
                     local ic = rawget(_G, "InCombatLockdown")
                     if (type(ic) ~= "function" or not ic()) and frame.StartMoving then frame:StartMoving() end
                 end)
@@ -855,6 +1073,7 @@ function lib.SubWindow(frame, opts)
                     if frame.SetUserPlaced then frame:SetUserPlaced(false) end
                 end)
             end
+            if lib.ManageWindow then lib.ManageWindow(frame, { keepClamped = opts.clamped == true }) end
             sw.header = header
         end
         local host = sw.header or frame

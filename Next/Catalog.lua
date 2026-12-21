@@ -244,7 +244,7 @@ local function build(job)
     local stepCount = 0
     local function restStep()
         stepCount = stepCount + 1
-        if stepCount % 32 == 0 then rest() end
+        if stepCount % 16 == 0 then rest() end
     end
 
     local facts = ns.GearFacts
@@ -375,6 +375,7 @@ local function build(job)
 
     local made, perGroup = {}, {}
     for g = 1, #groups do
+        if g > 1 then rest() end
         local list = keys[g]
         sort(list)
         for i = 1, #list do list[i] = list[i] % KEY end
