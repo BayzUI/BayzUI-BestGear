@@ -392,10 +392,12 @@ function Commands.Run(text)
         return window("Criteria", "Toggle")
     elseif word == "export" or word == "내보내기" then
         return window("Export", "Toggle")
-    elseif word == "sim" or word == "wowsims" then
-        if ns.Forever and ns.Forever.OpenSimExportModal then return ns.Forever.OpenSimExportModal() end
+    elseif word == "sim" or word == "wowsims" or word == "json" then
+        if ns.Forever and ns.Forever.OpenSimExportModal then return ns.Forever.OpenSimExportModal(rest ~= "" and rest or nil) end
     elseif word == "wishgui" or word == "위시" then
         if ns.Forever and ns.Forever.OpenWishlistModal then return ns.Forever.OpenWishlistModal() end
+    elseif word == "rolls" or word == "roll" or word == "주사위" or word == "입찰" then
+        if ns.LootRollBadge and ns.LootRollBadge.ToggleHistory then return ns.LootRollBadge.ToggleHistory() end
     elseif word == "inspect" or word == "살펴보기" then
         if ns.Forever and ns.Forever.InspectMouseover then return ns.Forever.InspectMouseover() end
     elseif word == "donate" or word == "후원" then

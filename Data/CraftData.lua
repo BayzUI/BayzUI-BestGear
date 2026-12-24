@@ -3192,7 +3192,7 @@ ns.CraftData = {
         [260809] = { reag = { {10561,1}, {10560,1}, {10505,1}, {260808,1} }, src = "설계도 · 타나리스 드랍", srcEn = "Schematic · drops in Tanaris" },
         [260810] = { reag = { {10518,1}, {260804,1} }, src = "설계도 · 프리츠 피즐 (붉은마루 산맥 10.4, 74.2) 판매 · 상인의 호의 270, 우호적\n설계도 · 피즐퓨즈 (불모의 땅 49.8, 29.6) 판매 · 상인의 호의 270, 우호적", srcEn = "Schematic · sold by Fritz Fizzle (Redridge Mountains 10.4, 74.2) · Merchant's Favor 270, Honored\nSchematic · sold by Fizzlefuse (The Barrens 49.8, 29.6) · Merchant's Favor 270, Honored" },
         [260811] = { reag = { {10561,1}, {10558,1}, {15994,2} }, src = "설계도 · 프리츠 피즐 (붉은마루 산맥 10.4, 74.2) 판매 · 상인의 호의 270, 우호적\n설계도 · 피즐퓨즈 (불모의 땅 49.8, 29.6) 판매 · 상인의 호의 270, 우호적", srcEn = "Schematic · sold by Fritz Fizzle (Redridge Mountains 10.4, 74.2) · Merchant's Favor 270, Honored\nSchematic · sold by Fizzlefuse (The Barrens 49.8, 29.6) · Merchant's Favor 270, Honored" },
-        [260812] = { reag = { {12359,5}, {16203,5} }, src = "설계도 · 프리츠 피즐 (붉은마루 산맥 10.4, 74.2) 판매 · 상인의 호의 270, 우호적\n설계도 · 피즐퓨즈 (불모의 땅 49.8, 29.6) 판매 · 상인의 호의 270, 우호적", srcEn = "Schematic · sold by Fritz Fizzle (Redridge Mountains 10.4, 74.2) · Merchant's Favor 270, Honored\nSchematic · sold by Fizzlefuse (The Barrens 49.8, 29.6) · Merchant's Favor 270, Honored" },
+        [260812] = { reag = { {12359,5}, {16203,5} }, src = "", srcEn = "" },
         [260813] = { reag = { {12359,1}, {249726,1} }, src = "설계도 · 불타는 평원 드랍", srcEn = "Schematic · drops in Burning Steppes" },
         [260814] = { reag = { {15992,2}, {14047,3}, {260813,1} }, src = "설계도 · 불타는 평원 드랍", srcEn = "Schematic · drops in Burning Steppes" },
         [260815] = { reag = { {12359,2}, {249429,1} }, src = "설계도 · 죽음의 고개 드랍", srcEn = "Schematic · drops in Deadwind Pass" },

@@ -30,6 +30,9 @@ if Core and type(Core.Defaults) == "function" then
         dockSidePanel = true,
     })
 end
+if Core and type(Core.Ready) == "function" then
+    Core.Ready(function() if ns.db then ns.db.foreverBiome = "auto" end end)
+end
 
 local function isSecret(v)
     if Core and type(Core.Secret) == "function" then return Core.Secret(v) end
@@ -387,7 +390,48 @@ local function jsonEscape(s)
     return tostring(s or ""):gsub("\\", "\\\\"):gsub('"', '\\"'):gsub("[\1-\31]", "")
 end
 
-function Forever.ExportGearJSON()
+local SIM_SLOT_ORDER = { 1, 2, 3, 15, 5, 9, 10, 6, 7, 8, 11, 12, 13, 14, 16, 17, 18 }
+local SIM_SLOT_TO_GROUP = {
+    [1] = "HEAD", [2] = "NECK", [3] = "SHOULDER", [15] = "CLOAK", [5] = "CHEST",
+    [9] = "WRIST", [10] = "HAND", [6] = "WAIST", [7] = "LEGS", [8] = "FEET",
+    [11] = "FINGER", [12] = "FINGER", [13] = "TRINKET", [14] = "TRINKET",
+    [16] = "MAIN1H", [17] = "OFF", [18] = "RANGED",
+}
+
+local function parseEquippedSlot(slot)
+    local link = type(GetInventoryItemLink) == "function" and GetInventoryItemLink("player", slot) or nil
+    if not safeStr(link) then return 0, 0, 0 end
+    local a, b, _, _, _, _, c = link:match("item:(%d+):(%d*):(%d*):(%d*):(%d*):(%d*):([%-]?%d*):?(%d*)")
+    return tonumber(a) or 0, tonumber(b) or 0, tonumber(c) or 0
+end
+
+local function pickBis60ForSlot(slot, usedIDs)
+    local ranking = ns.Ranking
+    local scoreMod = ns.Score
+    if not (ranking and type(ranking.Rows) == "function" and scoreMod and type(scoreMod.Active) == "function") then
+        return 0
+    end
+    local specIdx = scoreMod.Active()
+    local gKey = SIM_SLOT_TO_GROUP[slot]
+    if not gKey then return 0 end
+    local ok, rows = pcall(ranking.Rows, specIdx, gKey)
+    if (not ok or type(rows) ~= "table" or #rows == 0) and slot == 16 then
+        ok, rows = pcall(ranking.Rows, specIdx, "MAIN2H")
+    end
+    if not (ok and type(rows) == "table") then return 0 end
+    for i = 1, #rows do
+        local row = rows[i]
+        local rid = row and (row.id or (row.item and row.item.id))
+        if type(rid) == "number" and rid > 0 and not usedIDs[rid] then
+            usedIDs[rid] = true
+            return rid
+        end
+    end
+    return 0
+end
+
+function Forever.ExportGearJSON(mode)
+    local wantBis = (mode == "bis60" or mode == "bis" or mode == "60")
     local classFile = "WARRIOR"
     if type(UnitClass) == "function" then
         local ok, _, cf = pcall(UnitClass, "player")
@@ -398,28 +442,31 @@ function Forever.ExportGearJSON()
         local ok, _, rf = pcall(UnitRace, "player")
         if ok and safeStr(rf) then raceFile = rf end
     end
-    local level = 60
-    if type(UnitLevel) == "function" then
+    local level = wantBis and 60 or 60
+    if not wantBis and type(UnitLevel) == "function" then
         local ok, lv = pcall(UnitLevel, "player")
         if ok and safeNum(lv) then level = lv end
     end
-    local items = {}
-    for slot = 1, 18 do
-        if slot ~= 4 then
-            local link = type(GetInventoryItemLink) == "function" and GetInventoryItemLink("player", slot) or nil
-            local id, ench, suffix = 0, 0, 0
-            if safeStr(link) then
-                local a, b, _, _, _, _, c = link:match("item:(%d+):(%d*):(%d*):(%d*):(%d*):(%d*):([%-]?%d*):?(%d*)")
-                id = tonumber(a) or 0
-                ench = tonumber(b) or 0
-                suffix = tonumber(c) or 0
-            end
-            if id > 0 then
-                items[#items + 1] = format('{"slot":%d,"id":%d,"enchant":%d,"randomSuffix":%d}', slot, id, ench, suffix)
+    local items, usedIDs = {}, {}
+    for idx = 1, #SIM_SLOT_ORDER do
+        local slot = SIM_SLOT_ORDER[idx]
+        local id, ench, suffix = parseEquippedSlot(slot)
+        if wantBis then
+            local bisID = pickBis60ForSlot(slot, usedIDs)
+            if bisID > 0 then
+                id, ench, suffix = bisID, 0, 0
+            elseif id > 0 then
+                usedIDs[id] = true
             end
         end
+        if id > 0 then
+            items[#items + 1] = format('{"slot":%d,"id":%d,"enchant":%d,"random_suffix":%d}', slot, id, ench, suffix)
+        else
+            items[#items + 1] = format('{"slot":%d,"id":0,"enchant":0,"random_suffix":0}', slot)
+        end
     end
-    return format('{"class":"%s","race":"%s","level":%d,"gear":{"items":[%s]}}',
+    return format('{"mode":"%s","class":"%s","race":"%s","level":%d,"gear":{"items":[%s]}}',
+        wantBis and "bis60" or "equipped",
         jsonEscape(classFile), jsonEscape(raceFile), tonumber(level) or 60, concat(items, ","))
 end
 
@@ -2368,16 +2415,17 @@ end
 -- Modal 3: BayzUIBestGearSimExport (Modernized to BayzUILook standards)
 -- ============================================================================
 
-function Forever.OpenSimExportModal()
+function Forever.OpenSimExportModal(mode)
     if not simModal then
         local f = CreateFrame("Frame", "BayzUIBestGearSimExport", UIParent)
         f:Hide()
         styleModalPanel(
-            f, 520, 296,
+            f, 540, 316,
             textT("장비 JSON 내보내기 (Ctrl+C)", "Gear JSON Export (Ctrl+C)"),
-            textT("현재 착용 중인 장비와 마법부여를 JSON으로 복사합니다.", "Copy currently equipped gear and enchants as JSON."),
+            textT("현재 착용 장비 또는 레벨 60 BiS 17슬롯 구성을 JSON으로 복사합니다.", "Copy currently equipped gear or Level 60 BiS 17-slot build as JSON."),
             true, 50)
         f:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
+        f.exportMode = "equipped"
 
         local box = createInsetPanel(f)
         box:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -58)
@@ -2395,14 +2443,44 @@ function Forever.OpenSimExportModal()
         f:SetScript("OnHide", function() if eb.ClearFocus then eb:ClearFocus() end end)
         f.eb = eb
 
-        local refreshBtn = createLookButton(f, 116, 28, textT("다시 생성", "Refresh"), "steel", "refresh")
-        refreshBtn:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 14, 10)
-        refreshBtn:SetScript("OnClick", function()
-            local json = Forever.ExportGearJSON()
+        local function loadMode(nextMode)
+            f.exportMode = (nextMode == "bis60") and "bis60" or "equipped"
+            local json = Forever.ExportGearJSON(f.exportMode)
             eb:SetText(json)
             if eb.HighlightText then eb:HighlightText() end
             if eb.SetFocus then eb:SetFocus() end
+        end
+        f.loadMode = loadMode
+
+        local wornBtn = createLookButton(f, 118, 28, textT("착용 장비", "Equipped"), "blue", "equipped")
+        wornBtn:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 14, 10)
+        wornBtn:SetScript("OnClick", function() loadMode("equipped") end)
+        wornBtn:SetScript("OnEnter", function(self)
+            if GameTooltip then
+                GameTooltip:SetOwner(self, "ANCHOR_TOP")
+                GameTooltip:SetText(textT("현재 착용 중인 17슬롯 장비·마법부여·접미사를 JSON으로 생성합니다.", "Export currently equipped 17-slot gear, enchants, and suffixes as JSON."), 0.9, 0.95, 1, 1, true)
+                GameTooltip:Show()
+            end
         end)
+        wornBtn:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+        f.wornBtn = wornBtn
+
+        local bisBtn = createLookButton(f, 118, 28, textT("Lv.60 BiS", "Lv.60 BiS"), "gold", "bis60")
+        bisBtn:SetPoint("LEFT", wornBtn, "RIGHT", 6, 0)
+        bisBtn:SetScript("OnClick", function() loadMode("bis60") end)
+        bisBtn:SetScript("OnEnter", function(self)
+            if GameTooltip then
+                GameTooltip:SetOwner(self, "ANCHOR_TOP")
+                GameTooltip:SetText(textT("현재 특성 기준 레벨 60 추천 BiS 17슬롯 구성을 JSON으로 생성합니다.", "Export active spec's Level 60 BiS 17-slot build as JSON."), 0.9, 0.95, 1, 1, true)
+                GameTooltip:Show()
+            end
+        end)
+        bisBtn:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+        f.bisBtn = bisBtn
+
+        local refreshBtn = createLookButton(f, 96, 28, textT("새로고침", "Refresh"), "steel", "refresh")
+        refreshBtn:SetPoint("LEFT", bisBtn, "RIGHT", 6, 0)
+        refreshBtn:SetScript("OnClick", function() loadMode(f.exportMode) end)
         f.refreshBtn = refreshBtn
 
         local closeFoot = createLookButton(f, 108, 28, textT("닫기", "Close"), "green", "close")
@@ -2413,12 +2491,9 @@ function Forever.OpenSimExportModal()
         addSpecialFrame("BayzUIBestGearSimExport")
         simModal = f
     end
-    local json = Forever.ExportGearJSON()
-    simModal.eb:SetText(json)
-    if simModal.eb.HighlightText then simModal.eb:HighlightText() end
+    simModal.loadMode(mode == "bis60" and "bis60" or (mode == "bis" and "bis60" or "equipped"))
     simModal:Show()
     if simModal.Raise then pcall(simModal.Raise, simModal) end
-    if simModal.eb.SetFocus then simModal.eb:SetFocus() end
     return simModal
 end
 

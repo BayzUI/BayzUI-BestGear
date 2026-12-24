@@ -1505,9 +1505,19 @@ local function build(win, frame, body)
     win.lines.frame:SetPoint("BOTTOMRIGHT", right, "BOTTOMRIGHT", -3, 3)
     win.linesTop = 52
 
+    win.rollLogBtn = W.Button(body, {
+        text = { "입찰 기록", "Roll Log" }, width = 82, height = 20, tone = "steel",
+        onClick = function()
+            if ns.LootRollBadge and ns.LootRollBadge.ToggleHistory then ns.LootRollBadge.ToggleHistory() end
+        end,
+        tip = { "이번 접속의 던전·공격대 주사위 입찰 및 획득 이력 창을 엽니다. (/bzgear rolls)",
+            "Opens the session dungeon & raid loot roll history window. (/bzgear rolls)" },
+    })
+    win.rollLogBtn:SetPoint("BOTTOMRIGHT", body, "BOTTOMRIGHT", -18, -1)
+
     win.status = text(body, "GameFontDisableSmall")
     win.status:SetPoint("BOTTOMLEFT", body, "BOTTOMLEFT", 0, 0)
-    win.status:SetPoint("BOTTOMRIGHT", body, "BOTTOMRIGHT", -18, 0)
+    win.status:SetPoint("BOTTOMRIGHT", win.rollLogBtn, "BOTTOMLEFT", -8, 0)
 end
 
 local function syncTop(win, class, spec)

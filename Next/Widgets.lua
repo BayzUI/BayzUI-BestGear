@@ -199,6 +199,7 @@ end
 
 local function attachTip(part, title, tip)
     if not tip then return end
+    if part.SetMotionScriptsWhileDisabled then pcall(part.SetMotionScriptsWhileDisabled, part, true) end
     part:HookScript("OnEnter", function(self) W.Tip(self, textOf(title), textOf(tip)) end)
     part:HookScript("OnLeave", W.HideTip)
 end

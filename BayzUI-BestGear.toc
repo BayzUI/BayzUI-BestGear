@@ -1,4 +1,4 @@
-## Interface: 16001
+## Interface: 16001, 16002
 ## Title: BayzUI - Best Gear
 ## Title-enUS: BayzUI - Best Gear
 ## Title-koKR: BayzUI - Best Gear
@@ -49,6 +49,7 @@ Data\DungeonData.lua
 Data\WorldData.lua
 Data\ItemSources.lua
 Data\NamesKO.lua
+Data\QuestTitlesKO.lua
 Next\Core.lua
 Next\Text.lua
 Next\Languages.lua
@@ -64,6 +65,7 @@ Next\Ranking.lua
 Next\Learner.lua
 Next\Bridge.lua
 Next\Recommend.lua
+Next\GroupGear.lua
 Next\TipLines.lua
 Next\Widgets.lua
 Next\Options.lua

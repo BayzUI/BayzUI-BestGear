@@ -23,24 +23,24 @@ end
 local ENCHANTS = {
 
     { groups = { HEAD = true, LEGS = true }, req = 50, itemID = 18330, stats = { sp = 8, heal = 8 },
-      ko = "집중의 고서 (주문력/치유 +8)", en = "Arcanum of Focus (+8 Spell Power)", srcKo = "혈투의 전장 고서", srcEn = "Dire Maul Libram" },
+      ko = "집중의 영석 (주문력/치유 +8)", en = "Arcanum of Focus (+8 Spell Power)", srcKo = "혈투의 전장 고서", srcEn = "Dire Maul Libram" },
     { groups = { HEAD = true, LEGS = true }, req = 50, itemID = 18329, stats = { hastePct = 1 },
-      ko = "신속의 고서 (공격 속도 +1%)", en = "Arcanum of Rapidity (+1% Attack Speed)", srcKo = "혈투의 전장 고서", srcEn = "Dire Maul Libram" },
+      ko = "신속의 영석 (가속 +1%)", en = "Arcanum of Rapidity (+1% Haste)", srcKo = "혈투의 전장 고서", srcEn = "Dire Maul Libram" },
     { groups = { HEAD = true, LEGS = true }, req = 50, itemID = 18331, stats = { dodgePct = 1 },
-      ko = "보호의 고서 (회피 +1%)", en = "Arcanum of Protection (+1% Dodge)", srcKo = "혈투의 전장 고서", srcEn = "Dire Maul Libram" },
+      ko = "보호의 영석 (회피 +1%)", en = "Arcanum of Protection (+1% Dodge)", srcKo = "혈투의 전장 고서", srcEn = "Dire Maul Libram" },
     { groups = { HEAD = true, LEGS = true }, req = 50, itemID = 11645, stats = { str = 8 },
-      ko = "탐식의 성서 (힘 +8)", en = "Lesser Arcanum (+8 Strength)", srcKo = "불타는 평원 성서", srcEn = "Burning Steppes Libram" },
+      ko = "하급 탐욕의 영약 (힘 +8)", en = "Lesser Arcanum of Voracity (+8 Strength)", srcKo = "불타는 평원 성서", srcEn = "Burning Steppes Libram" },
     { groups = { HEAD = true, LEGS = true }, req = 50, itemID = 11647, stats = { agi = 8 },
-      ko = "탐식의 성서 (민첩성 +8)", en = "Lesser Arcanum (+8 Agility)", srcKo = "불타는 평원 성서", srcEn = "Burning Steppes Libram" },
+      ko = "하급 탐욕의 영약 (민첩성 +8)", en = "Lesser Arcanum of Voracity (+8 Agility)", srcKo = "불타는 평원 성서", srcEn = "Burning Steppes Libram" },
     { groups = { HEAD = true, LEGS = true }, req = 50, itemID = 11648, stats = { int = 8 },
-      ko = "탐식의 성서 (지능 +8)", en = "Lesser Arcanum (+8 Intellect)", srcKo = "불타는 평원 성서", srcEn = "Burning Steppes Libram" },
+      ko = "하급 탐욕의 영약 (지능 +8)", en = "Lesser Arcanum of Voracity (+8 Intellect)", srcKo = "불타는 평원 성서", srcEn = "Burning Steppes Libram" },
     { groups = { HEAD = true, LEGS = true }, req = 50, itemID = 11642, stats = { sta = 10 },
-      ko = "체력의 성서 (생명력 +150)", en = "Lesser Arcanum (+150 HP)", srcKo = "불타는 평원 성서", srcEn = "Burning Steppes Libram" },
-    { groups = { HEAD = true, LEGS = true }, req = 50, itemID = 11644, stats = { armor = 125 },
-      ko = "끈기의 성서 (방어도 +125)", en = "Lesser Arcanum (+125 Armor)", srcKo = "불타는 평원 성서", srcEn = "Burning Steppes Libram" },
+      ko = "하급 골격의 영약 (생명력 +150)", en = "Lesser Arcanum of Constitution (+150 HP)", srcKo = "불타는 평원 성서", srcEn = "Burning Steppes Libram" },
+    { groups = { HEAD = true, LEGS = true }, req = 50, itemID = 11643, stats = { armor = 125 },
+      ko = "하급 불굴의 영약 (방어도 +125)", en = "Lesser Arcanum of Tenacity (+125 Armor)", srcKo = "불타는 평원 성서", srcEn = "Burning Steppes Libram" },
 
     { groups = { SHOULDER = true }, req = 55, itemID = 18182, stats = { sp = 5, ap = 5, sta = 3 },
-      ko = "여명의 오색 어깨보호대 (모든 저항 +5)", en = "Chromatic Mantle of the Dawn (+5 All Res)", srcKo = "은빛여명회 평판", srcEn = "Argent Dawn Rep" },
+      ko = "여명의 오색 장막 (모든 저항 +5)", en = "Chromatic Mantle of the Dawn (+5 All Res)", srcKo = "은빛여명회 평판", srcEn = "Argent Dawn Rep" },
 
     { groups = { CLOAK = true }, skill = 300, spellID = 1219587, stats = { agi = 5 },
       ko = "망토 마법부여 - 민첩성 (+5)", en = "Enchant Cloak - Agility (+5)", srcKo = "마법부여 300 (상인 도안)", srcEn = "Enchanting 300" },
@@ -130,7 +130,7 @@ local ENCHANTS = {
       ko = "양손 무기 마법부여 - 민첩성 (+25)", en = "Enchant 2H Weapon - Agility (+25)", srcKo = "마법부여 290 (나무구렁)", srcEn = "Enchanting 290 (Timbermaw)" },
     { groups = { MAIN2H = true }, skill = 295, spellID = 20030, stats = { wpndmg = 9 },
       ko = "양손 무기 마법부여 - 최상급 충격 (무기 공격력 +9)", en = "Enchant 2H Weapon - Superior Impact (+9)", srcKo = "마법부여 295", srcEn = "Enchanting 295" },
-    { groups = { MAIN2H = true }, req = 23, spellID = 7222, itemID = 6043, stats = { hastePct = 3 },
+    { groups = { MAIN2H = true }, req = 23, spellID = 7222, itemID = 6043, stats = { meleeSpeedPct = 3 },
       ko = "무기 평형추 (근접 공격 속도 +3%)", en = "Weapon Counterweight (+3% Attack Speed)", srcKo = "대장기술 140", srcEn = "Blacksmithing 140" },
     { groups = { MAIN1H = true }, skill = 290, spellID = 23800, stats = { agi = 15 },
       ko = "무기 마법부여 - 민첩성 (+15)", en = "Enchant Weapon - Agility (+15)", srcKo = "마법부여 290 (나무구렁)", srcEn = "Enchanting 290 (Timbermaw)" },
@@ -214,6 +214,11 @@ local function scoreEnchant(entry, profile, groupKey, rec)
             end
         elseif stat == "hastePct" then
             score = score + val * ((values.haste or 0) * scale)
+        elseif stat == "attackSpeedPct" or stat == "meleeSpeedPct" then
+            -- speeds up weapon swings (and shots) only: worth nothing to casters, whose haste value is for casting
+            if profile.kind == "phys" and not (stat == "meleeSpeedPct" and values.ranged) then
+                score = score + val * ((values.haste or 0) * scale)
+            end
         elseif stat == "critPct" then
             score = score + val * ((values.crit or 0) * scale)
         elseif stat == "hitPct" then

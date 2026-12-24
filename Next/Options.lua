@@ -18,7 +18,7 @@ local FILTER_WIDTH, FILTER_HEIGHT = 700, 360
 
 O.FILTER_WIDTH, O.FILTER_HEIGHT = FILTER_WIDTH, FILTER_HEIGHT
 
-Core.Defaults({ sortStats = {}, mainAlpha = 0.92, capPreset = "raid" })
+Core.Defaults({ sortStats = {}, mainAlpha = 0.92, capPreset = "raid", tooltipMultiSpec = true, tooltipCompact = false })
 
 local TOPIC = {
     upgradeOnly = "filters", sourcedOnly = "filters", classFilter = "filters", mobCut = "filters",
@@ -26,7 +26,8 @@ local TOPIC = {
     auction = "filters", unknownItems = "filters", currencyOffers = "filters", reputationOffers = "filters",
     rankOffers = "filters",
     minChance = "filters", perSlot = "filters",
-    itemTooltip = "tooltip", showEquipCompare = "tooltip", lootRollBadge = "tooltip",
+    itemTooltip = "tooltip", showEquipCompare = "tooltip", lootRollBadge = "tooltip", lootRollHistory = "tooltip",
+    tooltipMultiSpec = "tooltip", tooltipCompact = "tooltip", groupUpgrade = "tooltip",
     iconShown = "icon", learn = "learn", learnNotify = "learn", mainAlpha = "look",
     capPreset = "score",
 }
@@ -171,7 +172,7 @@ end
 function O.ResetPlaces()
     local db = ns.db
     if not db then return end
-    db.point, db.searchPoint, db.cfgPoint, db.iconPos = nil, nil, nil, nil
+    db.point, db.searchPoint, db.cfgPoint, db.iconPos, db.rollLogPoint, db.rollLogSize = nil, nil, nil, nil, nil, nil
     local all = ns.Widgets and ns.Widgets.windows
     if all then
         for _, win in pairs(all) do win:ResetPlace() end
@@ -209,7 +210,11 @@ local NAMES = {
     recommended = { "추천순 (기본)", "Recommended (default)" },
     sortNote = { "여러 개를 고르면 합계가 큰 순서", "Several checked: sorted by their total" },
     itemTooltip = { "아이템 툴팁에 획득처 표시", "Show sources in item tooltips" },
+    tooltipMultiSpec = { "툴팁에 다른 특성·역할 업그레이드 요약 표시", "Show multi-spec upgrade hints in tooltips" },
+    groupUpgrade = { "파티·공격대에서 누구에게 좋은 장비인지 표시", "Show who in the group gains most" },
+    tooltipCompact = { "툴팁 1줄 접기 모드 (Shift 누르면 전체 펼침)", "Compact 1-line tooltip (hold Shift to expand)" },
     lootRollBadge = { "주사위 굴림 창에 업그레이드 % 표시", "Show upgrade % on loot roll frames" },
+    lootRollHistory = { "주사위 입찰 이력 자동 기록", "Record session loot roll history" },
     showEquipCompare = { "착용 장비 비교 툴팁 자동 표시", "Auto-compare equipped gear" },
     iconShown = { "화면에 아이콘 표시", "Show on-screen icon" },
     learn = { "획득처 자동 기록", "Record sources automatically" },
@@ -244,8 +249,16 @@ local TIPS = {
         "Resets to your level -10 ~ your level. Follows you as you level up." },
     itemTooltip = { "가방·채팅 링크·상인 창 등 게임의 아이템 툴팁에 이 애드온이 아는 획득처와 BiS 여부를 붙입니다.",
         "Adds the sources this addon knows and the BiS mark to the game's item tooltips (bags, chat links, vendors and so on)." },
+    tooltipMultiSpec = { "현재 특성 외에 같은 직업의 다른 특성(탱·힐·딜 등)에서도 업그레이드되는 아이템이면 툴팁에 한 줄로 함께 표시합니다.",
+        "Adds a compact summary line showing if the item is also an upgrade for your class's other specs or roles." },
+    groupUpgrade = { "파티나 공격대에 있을 때 장비 툴팁에 가장 이득이 큰 세 명을 보여줍니다. 착용 장비 전체 점수 대비 상승률이며, 가까이 있는 파티원의 장비를 전투 밖에서 차례로 확인합니다. ~는 특성을 확인하지 못한 추정값입니다.",
+        "In a group, gear tooltips list the three members who gain most, as a share of their whole gear score. Nearby members are checked one by one out of combat. ~ marks an estimate without known talents." },
+    tooltipCompact = { "아이템 툴팁을 기본 1줄 요약으로 접어 깔끔하게 보여주고, Shift 키를 누르고 있을 때만 출처·다른 특성 상세 줄을 펼칩니다.",
+        "Folds the tooltip section into a single compact score line and expands full sources and spec hints while holding Shift." },
     lootRollBadge = { "던전·공격대 주사위 굴림 창 아래에 내 특성별 업그레이드 비율을 바로 표시합니다.",
         "Shows your spec upgrade percentage right under dungeon and raid loot roll frames." },
+    lootRollHistory = { "던전·공격대 주사위 입찰과 획득 결과를 세션 내 1줄 이력으로 자동 기록합니다. (/bzgear rolls)",
+        "Automatically logs dungeon and raid loot rolls and winners into a 1-line session log. (/bzgear rolls)" },
     showEquipCompare = {
         "아이템에 마우스를 올리면 Shift 키를 누르지 않아도 현재 착용 중인 장비 비교 툴팁을 나란히 표시합니다.",
         "Automatically displays your currently equipped item comparison tooltip side-by-side without holding Shift." },
@@ -556,7 +569,11 @@ local function describe()
     local general = { key = "general", text = { "기본 설정", "General" }, sections = {
         { column = 1, text = { "툴팁", "Tooltips" }, rows = {
             onOff("itemTooltip"),
+            onOff("tooltipMultiSpec"),
+            onOff("groupUpgrade"),
+            onOff("tooltipCompact"),
             onOff("lootRollBadge"),
+            onOff("lootRollHistory"),
 
             { kind = "toggle", key = "showEquipCompare", text = NAMES.showEquipCompare, tip = TIPS.showEquipCompare,
               enabled = function() return O.CompareOwner() == nil end,
@@ -591,6 +608,9 @@ local function describe()
             { kind = "action", key = "openWish", text = { "위시리스트", "Wish List" }, button = { "열기", "Open" },
               enabled = function() return ns.Forever ~= nil and type(ns.Forever.OpenWishlistModal) == "function" end,
               run = function() if ns.Forever and ns.Forever.OpenWishlistModal then ns.Forever.OpenWishlistModal() end end },
+            { kind = "action", key = "openRollLog", text = { "주사위 입찰 기록", "Loot Roll History" }, button = { "열기", "Open" },
+              enabled = function() return ns.LootRollBadge ~= nil and type(ns.LootRollBadge.ToggleHistory) == "function" end,
+              run = function() if ns.LootRollBadge and ns.LootRollBadge.ToggleHistory then ns.LootRollBadge.ToggleHistory() end end },
             { kind = "action", key = "openSimExport", text = { "장비 JSON 내보내기", "Export Gear JSON" }, button = { "열기", "Open" },
               enabled = function() return ns.Forever ~= nil and type(ns.Forever.OpenSimExportModal) == "function" end,
               run = function() if ns.Forever and ns.Forever.OpenSimExportModal then ns.Forever.OpenSimExportModal() end end },

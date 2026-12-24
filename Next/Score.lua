@@ -190,6 +190,11 @@ local function build(spec, level, power, scale, speedScale, assumed, f, rating, 
             + model("armorPerAgi") * tuned("armor", values.armor or 0)
     end
     w.sta = tuned("sta", values.sta or 0) + (bracket and bracket.staAdd or 0)
+    if level >= topLevel and presetKey == "pvp" then
+        local ps = spec.pvpSurv
+        local staAdd = ps and ps.sta or (spec.role == "tank" and 0 or (isSpell and 1.2 or 2.2))
+        w.sta = w.sta + staAdd
+    end
     if values.int ~= nil then
         w.int = values.int + (bracket and bracket.intAdd or 0)
     else
@@ -209,6 +214,11 @@ local function build(spec, level, power, scale, speedScale, assumed, f, rating, 
     for school, key in pairs(SCHOOL_KEYS) do w[key] = w.spDamage * (share[school] or 0) end
     w.armor = tuned(values.armorItem and "armorItem" or "armor", values.armorItem or values.armor or 0)
         + (bracket and bracket.armorAdd or 0)
+    if level >= topLevel and presetKey == "pvp" then
+        local ps = spec.pvpSurv
+        local armAdd = ps and ps.armor or (spec.role == "tank" and 0 or (isSpell and 0.02 or 0.04))
+        w.armor = w.armor + armAdd
+    end
 
     local spellCritShare = spec.spellCritShare
     if spellCritShare == nil then spellCritShare = isSpell and 1 or 0 end
@@ -323,6 +333,7 @@ local function build(spec, level, power, scale, speedScale, assumed, f, rating, 
         _lKeys = linearKeys, _lVals = linearVals, _lCount = linearN,
         penHit = level >= topLevel and spec.penHit or nil,
         dps = { main = mainDps, off = offDps, ranged = ranged },
+        refSpeed = spec.refSpeed, speedCurve = spec.speedCurve,
         weaponSpeed = weaponSpeed, weaponType = weaponType,
         caps = Rules.Caps(level, spec, presetKey), relics = relics,
     }
@@ -457,21 +468,45 @@ local function steps(x, cap, second, below, over)
 end
 
 local W = Rules.WEAPON
+local function evalSpeedDelta(delta, curve, linearWeight, spdScale, isTopLevel)
+    if isTopLevel and type(curve) == "table" then
+        local pts = delta < 0 and curve.fast or curve.slow
+        if type(pts) == "table" and pts[1] ~= nil then
+            local dist = delta < 0 and -delta or delta
+            local step = Rules.model.speedCurveStep or 0.4
+            local x0, y0, slope = 0, 0, 0
+            for i = 1, #pts do
+                local y = pts[i]
+                local x = i * step
+                slope = (y - y0) / step
+                if dist <= x then return y0 + slope * (dist - x0) end
+                x0, y0 = x, y
+            end
+            return y0 + slope * (dist - x0)
+        end
+    end
+    if not linearWeight or linearWeight == 0 then return 0 end
+    return delta * 10 * linearWeight * spdScale
+end
+
 local function weaponHandPoints(profile, totals)
     local hands, worn = profile.dps, totals.dps or {}
     local speed, subID, equipLoc = totals.speed or {}, totals.subID or {}, totals.equipLoc or {}
     local ref = Rules.model.refSpeed
+    local sRef = profile.refSpeed
+    local sCurve = profile.speedCurve
     local sw, wt = profile.weaponSpeed, profile.weaponType
     local scale = profile.scale or 1
     local spdScale = profile.speedScale or scale
+    local isTop = (profile.level or 0) >= Rules.caps.level
 
     local mainDps = hands.main * (worn.main or 0)
     local mainSpd, mainType = 0, 0
     if (worn.main or 0) > 0 then
         local is2H = equipLoc.main == "INVTYPE_2HWEAPON"
-        if sw and sw.main and speed.main and speed.main > 0 then
-            local refSpd = is2H and ref.main2h or ref.main1h
-            mainSpd = (speed.main - refSpd) * 10 * sw.main * spdScale
+        if speed.main and speed.main > 0 and ((sw and sw.main) or (isTop and sCurve and sCurve.main)) then
+            local refSpd = (sRef and sRef.main) or (is2H and ref.main2h or ref.main1h)
+            mainSpd = evalSpeedDelta(speed.main - refSpd, sCurve and sCurve.main, sw and sw.main, spdScale, isTop)
         end
         if wt and subID.main then
             if subID.main == W.DAGGER and wt.dagger then mainType = mainType + wt.dagger * scale end
@@ -498,8 +533,9 @@ local function weaponHandPoints(profile, totals)
     local offDps = hands.off * (worn.off or 0)
     local offSpd, offType = 0, 0
     if (worn.off or 0) > 0 then
-        if sw and sw.off and speed.off and speed.off > 0 then
-            offSpd = (speed.off - ref.off) * 10 * sw.off * spdScale
+        if speed.off and speed.off > 0 and ((sw and sw.off) or (isTop and sCurve and sCurve.off)) then
+            local refSpd = (sRef and sRef.off) or ref.off
+            offSpd = evalSpeedDelta(speed.off - refSpd, sCurve and sCurve.off, sw and sw.off, spdScale, isTop)
         end
         if wt and subID.off then
             if subID.off == W.DAGGER and wt.ohDagger then offType = offType + wt.ohDagger * scale end
@@ -524,10 +560,11 @@ local function weaponHandPoints(profile, totals)
 
     local rangedDps = hands.ranged * (worn.ranged or 0)
     local rangedSpd = 0
-    if (worn.ranged or 0) > 0 and sw and speed.ranged and speed.ranged > 0 then
-        local rSw = (profile.level < Rules.caps.level and sw.rangedLevel) or sw.ranged
-        if rSw then
-            rangedSpd = (speed.ranged - ref.ranged) * 10 * rSw * spdScale
+    if (worn.ranged or 0) > 0 and speed.ranged and speed.ranged > 0 then
+        local rSw = sw and ((profile.level < Rules.caps.level and sw.rangedLevel) or sw.ranged) or nil
+        if rSw or (isTop and sCurve and sCurve.ranged) then
+            local refSpd = (sRef and sRef.ranged) or ref.ranged
+            rangedSpd = evalSpeedDelta(speed.ranged - refSpd, sCurve and sCurve.ranged, rSw, spdScale, isTop)
         end
     end
     local rangedPts = rangedDps + rangedSpd
@@ -880,11 +917,17 @@ end
 
 local activeIndex, activeSource, activeAt
 
-local function treePoints()
+local function treePoints(inspected)
     local traits, talents = _G.C_Traits, _G.C_ClassTalents
     if type(traits) == "table" and type(talents) == "table" then
 
-        local config = Core.Num(ask(talents.GetActiveConfigID))
+        local consts = type(_G.Constants) == "table" and _G.Constants.TraitConsts or nil
+        local config
+        if inspected then
+            config = type(consts) == "table" and Core.Num(consts.INSPECT_TRAIT_CONFIG_ID) or -1
+        else
+            config = Core.Num(ask(talents.GetActiveConfigID))
+        end
         local info = config and ask(traits.GetConfigInfo, config) or nil
         local tree = type(info) == "table" and type(info.treeIDs) == "table" and Core.Num(info.treeIDs[1]) or nil
         local groups = tree and ask(traits.GetGroupDisplayInfoByTreeID, tree) or nil
@@ -914,18 +957,21 @@ local function treePoints()
                     end
                 end
 
-                local out = {}
-                for place = 1, #ids do out[place] = byGroup[ids[place]] or 0 end
-                return out
+                local out, any = {}, false
+                for place = 1, #ids do
+                    out[place] = byGroup[ids[place]] or 0
+                    if out[place] > 0 then any = true end
+                end
+                if any or not inspected then return out end
             end
         end
     end
-    local count = Core.Num(ask(_G.GetNumTalentTabs)) or 0
+    local count = Core.Num(ask(_G.GetNumTalentTabs, inspected)) or 0
     if count < 1 then return nil end
     local out = {}
     for tab = 1, min(count, 5) do
 
-        local a, _, c, _, e = ask(_G.GetTalentTabInfo, tab)
+        local a, _, c, _, e = ask(_G.GetTalentTabInfo, tab, inspected)
         local points
         if Core.Num(a) then points = Core.Num(e) else points = Core.Num(c) end
         out[tab] = points or 0
@@ -943,6 +989,23 @@ local function specOfTree(list, tree)
         end
     end
     return nil
+end
+
+function Score.InspectedSpec(class, role)
+    local list = Rules.specs[class]
+    if not list then return nil end
+    local points = treePoints(true)
+    local best, most = nil, 0
+    for tree = 1, #(points or {}) do
+        if points[tree] > most then best, most = tree, points[tree] end
+    end
+    if not best then return nil end
+    for i = 1, #list do
+        for _, tree in pairs(list[i].trees or {}) do
+            if tree == best and list[i].role == role then return i end
+        end
+    end
+    return specOfTree(list, best)
 end
 
 local function tellSpec()

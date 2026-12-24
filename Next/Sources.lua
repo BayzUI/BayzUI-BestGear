@@ -1425,6 +1425,8 @@ local function questTitle(row)
         if titles[row.qid] then return titles[row.qid] end
         waitTitle(row.qid)
     end
+    local embedded = korean and ns.QuestTitlesKO and ns.QuestTitlesKO[row.qid]
+    if embedded then return embedded end
     return stored or (type(row.titleEn) == "string" and row.titleEn ~= "" and row.titleEn) or LOADING()
 end
 Text.QuestTitle = questTitle

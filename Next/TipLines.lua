@@ -264,6 +264,56 @@ function TipLines.Review(key, getter, arg1, arg2)
     return left, right, 0.8, 0.8, 0.8
 end
 
+local function sortSpecGain(a, b)
+    if a.delta ~= b.delta then return a.delta > b.delta end
+    return (a.spec or "") < (b.spec or "")
+end
+
+function TipLines.MultiSpecLine(key, getter, arg1, arg2)
+    local db = ns.db
+    if not (db and db.tooltipMultiSpec ~= false) then return nil end
+    local peek = ns.PeekTooltipComparison
+    if type(peek) ~= "function" then return nil end
+    local answer = peek(key, getter, arg1, arg2, true)
+    if type(answer) ~= "table" or type(answer.others) ~= "table" or #answer.others == 0 then return nil end
+    local picks = {}
+    for i = 1, #answer.others do
+        local row = answer.others[i]
+        local d = row and row.best and Core.Num(row.best.delta) or nil
+        if d and d > 0.5 and not row.best.blocked then
+            picks[#picks + 1] = { spec = Core.Str(row.spec) or "?", delta = d }
+        end
+    end
+    if #picks == 0 then return nil end
+    table.sort(picks, sortSpecGain)
+    local parts = {}
+    for i = 1, math.min(2, #picks) do
+        parts[i] = format("%s %+.1f", picks[i].spec, picks[i].delta)
+    end
+    return ns.T("다른 특성: ", "Other specs: ") .. concat(parts, " · "), 0.62, 0.86, 1.0
+end
+
+function TipLines.GroupLine(key)
+    local peek = ns.PeekGroupUpgrades
+    local row = type(peek) == "function" and peek(key) or nil
+    if not row then return nil end
+    return { row.label .. ": " .. row.text, 0.72, 0.9, 0.62 }
+end
+
+local function withGroup(lines, key)
+    local group = TipLines.GroupLine(key)
+    if not group then return lines end
+    local out = { group }
+    for i = 1, #lines do out[#out + 1] = lines[i] end
+    return out
+end
+
+local function compactModeActive()
+    local db = ns.db
+    if not (db and db.tooltipCompact == true) then return false end
+    return not (type(IsShiftKeyDown) == "function" and IsShiftKeyDown() == true)
+end
+
 local function idOf(value)
     return Core.Num(value) or tonumber(Core.Str(value) or "")
 end
@@ -274,9 +324,18 @@ function ns:ItemTooltipLines(tooltip, id)
     if not ns.Sources.IsGear(id) then return {} end
     local lines = TipLines.Lines(id)
     local left, right, r, g, b = TipLines.Review(id)
-    if not left then return lines end
-    local out = { { left .. "  " .. right, r, g, b } }
-    for i = 1, #lines do out[i + 1] = lines[i] end
+    if compactModeActive() then
+        local shiftHint = ns.T(" (Shift: 상세)", " (Shift: details)")
+        if left then return { { left .. "  " .. right .. shiftHint, r, g, b } } end
+        if lines[1] then return { { lines[1][1] .. shiftHint, lines[1][2], lines[1][3], lines[1][4] } } end
+        return {}
+    end
+    local out = {}
+    if left then out[#out + 1] = { left .. "  " .. right, r, g, b } end
+    local multi, mr, mg, mb = TipLines.MultiSpecLine(id)
+    if multi then out[#out + 1] = { multi, mr, mg, mb } end
+    lines = withGroup(lines, id)
+    for i = 1, #lines do out[#out + 1] = lines[i] end
     return out
 end
 
@@ -378,17 +437,32 @@ local function itemOf(tooltip, data)
 end
 
 local function blockOf(tooltip, id, link)
+    local compact = compactModeActive()
     local lines = TipLines.Lines(id)
     local unit, slot = wornSlot(tooltip, link)
     local left, right, r, g, b
+    local multi, mr, mg, mb
     if slot then
         left, right, r, g, b = TipLines.Review(link or id, "GetInventoryItem", unit, slot)
+        if not compact then multi, mr, mg, mb = TipLines.MultiSpecLine(link or id, "GetInventoryItem", unit, slot) end
     else
         left, right, r, g, b = TipLines.Review(link or id)
+        if not compact then multi, mr, mg, mb = TipLines.MultiSpecLine(link or id) end
     end
-    local parts = { left or "", right or "" }
-    for i = 1, #lines do parts[i + 2] = lines[i][1] end
-    return lines, left, right, r, g, b, concat(parts, "\n")
+    if compact then
+        local shiftHint = ns.T("  [Shift: 상세]", "  [Shift: details]")
+        if left then
+            return {}, left, right .. shiftHint, r, g, b, nil, nil, nil, nil, (left .. "\n" .. right .. shiftHint)
+        elseif lines[1] then
+            local one = { { lines[1][1] .. shiftHint, lines[1][2], lines[1][3], lines[1][4] } }
+            return one, nil, nil, nil, nil, nil, nil, nil, nil, nil, one[1][1]
+        end
+        return {}, nil, nil, nil, nil, nil, nil, nil, nil, nil, ""
+    end
+    if not slot then lines = withGroup(lines, link or id) end
+    local parts = { left or "", right or "", multi or "" }
+    for i = 1, #lines do parts[#parts + 1] = lines[i][1] end
+    return lines, left, right, r, g, b, multi, mr, mg, mb, concat(parts, "\n")
 end
 
 local function onItem(tooltip, data)
@@ -398,11 +472,12 @@ local function onItem(tooltip, data)
     if not id or not ns.Sources.IsGear(id) then return end
     watch(tooltip)
     if drawn[tooltip] then return end
-    local lines, left, right, r, g, b, said = blockOf(tooltip, id, link)
-    if #lines == 0 and not left then return end
+    local lines, left, right, r, g, b, multi, mr, mg, mb, said = blockOf(tooltip, id, link)
+    if #lines == 0 and not left and not multi then return end
     drawn[tooltip] = { id = id, said = said }
     tooltip:AddLine(" ")
     if left then tooltip:AddDoubleLine(left, right, 1, 0.82, 0, r, g, b) end
+    if multi then tooltip:AddLine(multi, mr, mg, mb, true) end
     for i = 1, #lines do
         local line = lines[i]
         tooltip:AddLine(line[1], line[2], line[3], line[4])
@@ -420,7 +495,7 @@ local function refill()
         if shown and visible and type(tooltip.RefreshData) == "function" and TipLines.Wanted(tooltip) then
             local id, link = itemOf(tooltip, nil)
             if id == state.id then
-                local _, _, _, _, _, _, said = blockOf(tooltip, id, link)
+                local _, _, _, _, _, _, _, _, _, _, said = blockOf(tooltip, id, link)
                 if said ~= state.said then
                     stale = stale or {}
                     stale[#stale + 1] = tooltip
@@ -488,4 +563,11 @@ Core.Ready(function()
         and kinds.Item ~= nil then
         processor.AddTooltipPostCall(kinds.Item, function(tooltip, data) Core.Call(onItem, tooltip, data) end)
     end
+    local modFrame = CreateFrame("Frame")
+    pcall(modFrame.RegisterEvent, modFrame, "MODIFIER_STATE_CHANGED")
+    modFrame:SetScript("OnEvent", function(_, _, key)
+        if (key == "LSHIFT" or key == "RSHIFT") and ns.db and ns.db.tooltipCompact == true and next(drawn) then
+            Core.Defer(REFILL, refill, 0.02)
+        end
+    end)
 end)
