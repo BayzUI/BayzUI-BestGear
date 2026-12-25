@@ -1824,7 +1824,7 @@ end
 
 function Window:ResetPlace()
     local spec = self.spec
-    if ns.db and spec.posKey then ns.db[spec.posKey] = nil end
+    if ns.db and spec.posKey then Core.FirstPlace(ns.db, spec.posKey) end
     if self.frame then place(self) end
 end
 

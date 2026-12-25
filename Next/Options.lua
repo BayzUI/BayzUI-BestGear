@@ -173,6 +173,8 @@ function O.ResetPlaces()
     local db = ns.db
     if not db then return end
     db.point, db.searchPoint, db.cfgPoint, db.iconPos, db.rollLogPoint, db.rollLogSize = nil, nil, nil, nil, nil, nil
+    Core.FirstPlace(db, "point")
+    Core.FirstPlace(db, "searchPoint")
     local all = ns.Widgets and ns.Widgets.windows
     if all then
         for _, win in pairs(all) do win:ResetPlace() end

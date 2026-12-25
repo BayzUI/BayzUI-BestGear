@@ -470,10 +470,22 @@ local function fill(db, values)
     end
 end
 
+-- First install only: accounts that already have saved settings keep theirs (db.firstLayout marks the new ones).
+local FIRST = {
+    point = { "TOP", "TOP", -131, -63 },
+    searchPoint = { "CENTER", "CENTER", 155, -63 },
+}
+function Core.FirstPlace(db, key)
+    local p = db.firstLayout and FIRST[key]
+    db[key] = p and { p[1], p[2], p[3], p[4] } or nil
+end
+
 local function openSaved()
     local db = _G.BayzUI_BestGearDB
     if type(db) ~= "table" then
-        db = {}
+        db = { firstLayout = 1 }
+        Core.FirstPlace(db, "point")
+        Core.FirstPlace(db, "searchPoint")
         _G.BayzUI_BestGearDB = db
     end
     fill(db, DEFAULTS)

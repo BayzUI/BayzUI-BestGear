@@ -58,7 +58,7 @@ function GearScoringEngine.bootstrapDB()
         if type(BayzUI_BestGearDB) == "table" then
             BayzUI_BestGearDB = BayzUI_BestGearDB
         else
-            BayzUI_BestGearDB = {}
+            BayzUI_BestGearDB = { firstLayout = 1 }
         end
     end
     BayzUI_BestGearDB = BayzUI_BestGearDB

@@ -30,7 +30,7 @@ local function place()
         return
     end
     if gp and gp.PlaceLauncherDefault then
-        gp.PlaceLauncherDefault(icon)
+        gp.PlaceLauncherDefault(icon, ns.db and ns.db.firstLayout)
         return
     end
     icon:ClearAllPoints()
