@@ -21,7 +21,7 @@
 ## Notes-zhTW: 尋找適合目前職業與等級的最佳裝備及取得來源（地城、專業製作、任務）。輸出/坦克/治療並排對比。(/bzgear, /bestgear)
 ## OptionalDeps: BayzUI-Data
 ## Author: BayzUI
-## Version: 1.0.5
+## Version: 1.0.6
 ## Category: BayzUI
 ## IconTexture: Interface\AddOns\BayzUI-BestGear\Media\icon
 ## AddonCompartmentFunc: BayzUI_BestGear_OnAddonCompartmentClick
