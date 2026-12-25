@@ -125,14 +125,14 @@ function TooltipUpgradeAdvisor.addShort(tt, text, r, g, b, seps, contIndent)
         local line = ""
         for _, p in ipairs(TooltipUpgradeAdvisor.splitPieces(seg, seps or BREAK_SEPS)) do
             if line ~= "" and width(line) + width(p) > LINE_WIDTH then
-                tt:AddLine(indent .. (line:gsub("%s+$", "")), r, g, b)
+                tt:AddLine(indent .. (line:gsub("%s+$", "")), r, g, b, true)
                 line, indent = "", contIndent
             end
             line = line .. p
         end
         line = line:gsub("%s+$", "")
         if line ~= "" then
-            tt:AddLine(indent .. line, r, g, b)
+            tt:AddLine(indent .. line, r, g, b, true)
             indent = contIndent
         end
     end
@@ -180,9 +180,9 @@ function ns:AddEstimateLines(tt, entityID)
     if not est then return false end
     addShort(tt, L["추정 획득처: "] .. est.long, 0.75, 0.75, 0.75)
     if est.wide then
-        tt:AddLine(string.format(L["(번호대 #%d 근처 아이템들이 모두 이 종류 · 구체적인 곳은 모름)"], est.near), 0.55, 0.55, 0.55)
+        tt:AddLine(string.format(L["(번호대 #%d 근처 아이템들이 모두 이 종류 · 구체적인 곳은 모름)"], est.near), 0.55, 0.55, 0.55, true)
     else
-        tt:AddLine(string.format(L["(번호가 가까운 아이템 #%d 기준%s)"], est.near, est.sure and L[", 앞뒤 모두 같은 곳"] or ""), 0.55, 0.55, 0.55)
+        tt:AddLine(string.format(L["(번호가 가까운 아이템 #%d 기준%s)"], est.near, est.sure and L[", 앞뒤 모두 같은 곳"] or ""), 0.55, 0.55, 0.55, true)
     end
     return true
 end

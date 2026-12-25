@@ -147,14 +147,14 @@ function MainGearAdvisorWindow.addRowLines(tip, row)
     tip:AddLine(" ")
     if row.worn or row.relic then
         local note = row.worn and L["지금 착용 중인 장비입니다."] or L["성물은 주문 효과가 역할에 맞는 순서로 표시합니다."]
-        tip:AddLine(note, 0.294, 0.784, 0.910)
+        tip:AddLine(note, 0.294, 0.784, 0.910, true)
         if _G.SlashCmdList and _G.SlashCmdList.BAYZUIMAPFINDER then
             tip:AddLine(L["우클릭: 지도에서 획득처 찾기"], 0.294, 0.784, 0.910)
         end
         return
     end
     if row.compareNote then
-        tip:AddLine(row.compareNote, 0.8, 0.85, 0.95)
+        tip:AddLine(row.compareNote, 0.8, 0.85, 0.95, true)
     end
     if not row.comparable then
 
@@ -169,7 +169,7 @@ function MainGearAdvisorWindow.addRowLines(tip, row)
 
             local parts = {}
             for part in txt:gmatch("[^,]+") do parts[#parts + 1] = (part:gsub("^%s+", "")) end
-            tip:AddLine(format(L["현재 장비 대비: %s"], table.concat(parts, ", ", 1, math.min(2, #parts))), 0.6, 0.8, 1)
+            tip:AddLine(format(L["현재 장비 대비: %s"], table.concat(parts, ", ", 1, math.min(2, #parts))), 0.6, 0.8, 1, true)
             if #parts > 2 then tip:AddLine("    " .. table.concat(parts, ", ", 3), 0.6, 0.8, 1) end
         end
     end
@@ -768,9 +768,9 @@ function MainGearAdvisorWindow.assembleFrame()
         GameTooltip:AddLine(format(L["조건에 맞는 후보: %d개"], stateEntry.candidates), 0.8, 0.8, 0.8)
         GameTooltip:AddLine(format(L["게임에서 확인된 아이템: %d개"], stateEntry.ready), 0.6, 0.9, 0.6)
         if stateEntry.pending + (stateEntry.skipped or 0) > 0 then
-            GameTooltip:AddLine(format(L["확인되지 않은 아이템: %d개 (게임에 없는 아이템이면 계속 확인되지 않습니다)"], stateEntry.pending + (stateEntry.skipped or 0)), 1, 0.82, 0)
+            GameTooltip:AddLine(format(L["확인되지 않은 아이템: %d개 (게임에 없는 아이템이면 계속 확인되지 않습니다)"], stateEntry.pending + (stateEntry.skipped or 0)), 1, 0.82, 0, true)
         end
-        GameTooltip:AddLine(L["점수는 직업·역할별 스탯 가중치로 계산한 추정치입니다."], 0.7, 0.7, 0.7)
+        GameTooltip:AddLine(L["점수는 직업·역할별 스탯 가중치로 계산한 추정치입니다."], 0.7, 0.7, 0.7, true)
         GameTooltip:Show()
     end)
     statusBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
