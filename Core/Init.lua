@@ -2018,7 +2018,7 @@ function GearScoringEngine.resolveNpcName(id)
     local isCallOk, payloadData = pcall(C_TooltipInfo.GetHyperlink, ("unit:Creature-0-0-0-0-%d-0000000000"):format(id))
     local line = isCallOk and type(payloadData) == "table" and payloadData.lines and payloadData.lines[1]
     local name = line and line.leftText
-    if type(name) == "string" and name ~= "" and not (issecretvalue and issecretvalue(name)) then
+    if type(name) == "string" and not (issecretvalue and issecretvalue(name)) and name ~= "" then
         if savedDB then savedDB.npcNames = savedDB.npcNames or {}; savedDB.npcNames[id] = name end
         return name
     end
