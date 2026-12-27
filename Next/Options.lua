@@ -764,6 +764,10 @@ function O.Toggle()
     return O.Open() ~= nil
 end
 
+function _G.BayzUI_BestGear_OnAddonCompartmentClick(_, button)
+    if button == "RightButton" then O.Toggle() elseif ns.Window and ns.Window.Toggle then ns.Window.Toggle() end
+end
+
 local canvas
 
 local function registerCanvas()
@@ -785,7 +789,7 @@ local function registerCanvas()
         openLabel = function() return ns.T("설정", "Settings") .. " (/bzgear config)" end,
         onOpen = function() O.Open() end,
         secondaryLabel = function() return ns.T("추천 장비 열기", "Open Best Gear Finder") .. " (/bzgear)" end,
-        onSecondary = function() if ns.Window and ns.Window.Open then ns.Window.Open() end end,
+        onSecondary = function() if ns.Window and ns.Window.Toggle then ns.Window.Toggle() end end,
         slashHint = { "채팅창에 /bzgear config 명령어를 입력해도 설정을 열 수 있습니다.",
             "Type /bzgear config in chat to open settings." },
     })
