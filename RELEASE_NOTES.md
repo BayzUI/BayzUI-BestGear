@@ -1,9 +1,7 @@
-# v1.0.8
+# v1.0.9
 
 ### 한국어
-- 추가: 게임에 새로 들어온 장비의 기본 정보(착용 레벨, 부위, 등급)를 더했습니다.
-- 게임에서 새로 확인한 데이터(장비 기본 정보)를 반영했습니다.
+- 수정: 미니맵의 애드온 목록에서 눌러도 창이 열리지 않던 문제를 고쳤습니다.
 
 ### English
-- Added: basic facts (required level, slot, quality) for gear new to the game.
-- Added newly confirmed data from the game (gear base facts).
+- Fixed: clicking the addon in the minimap addon list did nothing.
