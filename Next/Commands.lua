@@ -634,6 +634,9 @@ function Commands.Set(text)
     Core.Job(SET_JOB, searchSet)
 end
 
+-- The button of the main window: starts the check, and stops one that is running.
+function Commands.ToggleSet() return Commands.Set(Core.Busy(SET_JOB) and "stop" or "") end
+
 SLASH_BAYZUIBESTGEAR1, SLASH_BAYZUIBESTGEAR2 = "/bzgear", "/bgf"
 SLASH_BAYZUIBESTGEAR3, SLASH_BAYZUIBESTGEAR4 = "/내템", "/bestgear"
 SLASH_BAYZUIREVIEWWISH1 = "/bzwish"

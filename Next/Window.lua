@@ -1510,14 +1510,22 @@ local function build(win, frame, body)
         onClick = function()
             if ns.LootRollBadge and ns.LootRollBadge.ToggleHistory then ns.LootRollBadge.ToggleHistory() end
         end,
-        tip = { "이번 접속의 던전·공격대 주사위 입찰 및 획득 이력 창을 엽니다. (/bzgear rolls)",
-            "Opens the session dungeon & raid loot roll history window. (/bzgear rolls)" },
+        tip = { "주사위와 경매 입찰, 사람별로 받은 아이템 기록을 엽니다. (/bzgear rolls)",
+            "Opens the record of rolls, auction bids and who received what. (/bzgear rolls)" },
     })
     win.rollLogBtn:SetPoint("BOTTOMRIGHT", body, "BOTTOMRIGHT", -18, -1)
 
+    win.setCheckBtn = W.Button(body, {
+        text = { "조합 확인", "Check set" }, width = 82, height = 20, tone = "steel",
+        onClick = function() if ns.Commands and ns.Commands.ToggleSet then ns.Commands.ToggleSet() end end,
+        tip = { "가방의 장비로 바꿨을 때 이득인 조합을 찾아 채팅창에 알려 줍니다. 세트 효과도 함께 계산합니다. 확인 중에 다시 누르면 멈춥니다. (/bzset)",
+            "Finds the swaps with gear from your bags that are a gain, set bonuses included, and lists them in chat. Click again to stop. (/bzset)" },
+    })
+    win.setCheckBtn:SetPoint("RIGHT", win.rollLogBtn, "LEFT", -4, 0)
+
     win.status = text(body, "GameFontDisableSmall")
     win.status:SetPoint("BOTTOMLEFT", body, "BOTTOMLEFT", 0, 0)
-    win.status:SetPoint("BOTTOMRIGHT", win.rollLogBtn, "BOTTOMLEFT", -8, 0)
+    win.status:SetPoint("BOTTOMRIGHT", win.setCheckBtn, "BOTTOMLEFT", -8, 0)
 end
 
 local function syncTop(win, class, spec)

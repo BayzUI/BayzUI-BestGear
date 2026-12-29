@@ -277,6 +277,7 @@ local function dataGate(D, row)
     if row.map ~= nil then gate = D.GateOf("map", row.map) end
     if not gate and type(row.inst) == "string" and row.inst ~= "" then gate = D.GateOf("place", row.inst) end
     if not gate and type(row.qid) == "number" then gate = D.GateOf("quest", row.qid) end
+    if not gate and type(row.creature) == "number" then gate = D.GateOf("npc", row.creature) end
     return gate
 end
 

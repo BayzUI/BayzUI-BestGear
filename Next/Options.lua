@@ -26,12 +26,13 @@ local TOPIC = {
     auction = "filters", unknownItems = "filters", currencyOffers = "filters", reputationOffers = "filters",
     rankOffers = "filters",
     minChance = "filters", perSlot = "filters",
-    itemTooltip = "tooltip", showEquipCompare = "tooltip", lootRollBadge = "tooltip", lootRollHistory = "tooltip",
+    itemTooltip = "tooltip", showEquipCompare = "tooltip", lootRollBadge = "tooltip", lootRollHistory = "roll-log",
+    lootRollAuto = "roll-log", lootRollClose = "roll-log",
     tooltipMultiSpec = "tooltip", tooltipCompact = "tooltip", groupUpgrade = "tooltip",
     iconShown = "icon", learn = "learn", learnNotify = "learn", mainAlpha = "look",
     capPreset = "score",
 }
-local LIMITS = { minChance = { 0, 20 }, perSlot = { 2, 10 }, mainAlpha = { 0.3, 1 } }
+local LIMITS = { lootRollClose = { 0, 60 }, minChance = { 0, 20 }, perSlot = { 2, 10 }, mainAlpha = { 0.3, 1 } }
 
 function O.SetCapPreset(presetKey)
     local db = ns.db
@@ -173,6 +174,7 @@ function O.ResetPlaces()
     local db = ns.db
     if not db then return end
     db.point, db.searchPoint, db.cfgPoint, db.iconPos, db.rollLogPoint, db.rollLogSize = nil, nil, nil, nil, nil, nil
+    db.rollLivePoint = nil
     Core.FirstPlace(db, "point")
     Core.FirstPlace(db, "searchPoint")
     local all = ns.Widgets and ns.Widgets.windows
@@ -216,7 +218,9 @@ local NAMES = {
     groupUpgrade = { "파티·공격대에서 누구에게 좋은 장비인지 표시", "Show who in the group gains most" },
     tooltipCompact = { "툴팁 1줄 접기 모드 (Shift 누르면 전체 펼침)", "Compact 1-line tooltip (hold Shift to expand)" },
     lootRollBadge = { "주사위 굴림 창에 업그레이드 % 표시", "Show upgrade % on loot roll frames" },
-    lootRollHistory = { "주사위 입찰 이력 자동 기록", "Record session loot roll history" },
+    lootRollHistory = { "주사위·경매·획득 기록", "Record rolls, auctions and loot" },
+    lootRollAuto = { "주사위가 시작되면 기록 창 열기", "Open the record when a roll starts" },
+    lootRollClose = { "끝난 뒤 저절로 닫기 (초)", "Close by itself after (sec)" },
     showEquipCompare = { "착용 장비 비교 툴팁 자동 표시", "Auto-compare equipped gear" },
     iconShown = { "화면에 아이콘 표시", "Show on-screen icon" },
     learn = { "획득처 자동 기록", "Record sources automatically" },
@@ -259,8 +263,12 @@ local TIPS = {
         "Folds the tooltip section into a single compact score line and expands full sources and spec hints while holding Shift." },
     lootRollBadge = { "던전·공격대 주사위 굴림 창 아래에 내 특성별 업그레이드 비율을 바로 표시합니다.",
         "Shows your spec upgrade percentage right under dungeon and raid loot roll frames." },
-    lootRollHistory = { "던전·공격대 주사위 입찰과 획득 결과를 세션 내 1줄 이력으로 자동 기록합니다. (/bzgear rolls)",
-        "Automatically logs dungeon and raid loot rolls and winners into a 1-line session log. (/bzgear rolls)" },
+    lootRollHistory = { "누가 무엇을 골라 몇을 굴렸는지, 공격대 경매에서 얼마에 낙찰됐는지, 누가 무엇을 받았는지 저장합니다. (/bzgear rolls)",
+        "Saves who picked and rolled what, raid auction bids and prices, and who received what. (/bzgear rolls)" },
+    lootRollAuto = { "전리품 주사위, 파티 /주사위, 공격대 경매가 시작되면 기록 창을 엽니다. 게임의 주사위 단추는 가리지 않게 비켜 섭니다.",
+        "Opens the record when a loot roll, a group /roll or a raid auction starts. It moves aside from the game's roll buttons." },
+    lootRollClose = { "저절로 열린 창을 마지막 결과가 나온 뒤 몇 초 뒤에 닫을지 정합니다. 마우스를 올려 두면 닫히지 않습니다. 0이면 닫지 않습니다.",
+        "How long a window that opened by itself stays after the last result. It stays while your mouse is over it. 0 keeps it open." },
     showEquipCompare = {
         "아이템에 마우스를 올리면 Shift 키를 누르지 않아도 현재 착용 중인 장비 비교 툴팁을 나란히 표시합니다.",
         "Automatically displays your currently equipped item comparison tooltip side-by-side without holding Shift." },
@@ -495,7 +503,7 @@ local function own(fn)
     end
 end
 
-local WINDOW_TOPICS = { "filters", "tooltip", "icon", "learn", "look", "level", "class-view", "language", "score", "spec" }
+local WINDOW_TOPICS = { "filters", "tooltip", "roll-log", "roll-log", "roll-log", "roll-log", "roll-log", "roll-log", "icon", "learn", "look", "level", "class-view", "language", "score", "spec" }
 
 local function redraw()
     if window then window:Refresh() end
@@ -575,13 +583,17 @@ local function describe()
             onOff("groupUpgrade"),
             onOff("tooltipCompact"),
             onOff("lootRollBadge"),
-            onOff("lootRollHistory"),
-
             { kind = "toggle", key = "showEquipCompare", text = NAMES.showEquipCompare, tip = TIPS.showEquipCompare,
               enabled = function() return O.CompareOwner() == nil end,
               get = compareOn, set = own(function(on) O.Set("showEquipCompare", on) end) },
             { kind = "note", key = "compareNote", hidden = function() return O.CompareOwner() == nil end,
               text = function() return { "%s에서 설정합니다", "Set in %s", O.CompareOwner() or "" } end },
+        } },
+        { column = 1, text = { "주사위 기록", "Roll record" }, rows = {
+            onOff("lootRollHistory"),
+            onOff("lootRollAuto"),
+            { kind = "number", key = "lootRollClose", text = NAMES.lootRollClose, tip = TIPS.lootRollClose, min = 0, max = 60, step = 5,
+              get = function() return ns.db.lootRollClose end, set = own(function(value) O.Set("lootRollClose", value) end) },
         } },
         { column = 1, text = { "획득처 기록", "Source records" }, rows = { onOff("learn"), onOff("learnNotify") } },
         { column = 1, text = { "점수 기준", "Scoring" }, rows = {
@@ -699,6 +711,43 @@ local function describe()
         } },
     } }
 
+    local Swap = ns.SetSwap
+    local swapOn = function() return ns.db.setSwap == true end
+    local function setChoice(key, ko, en)
+        return { kind = "choice", key = "set_" .. key, text = { ko, en }, list = true, enabled = swapOn,
+            tip = { "게임의 장비 관리 창에서 만든 세트 가운데 고릅니다. 고르는 것만으로는 장비가 바뀌지 않습니다.",
+                "Pick one of the sets made in the game's equipment manager. Picking one does not change your gear." },
+            options = function()
+                local chosen, listed = Swap.Get(key), false
+                local entries = { { value = "", text = { "사용 안 함", "Not used" } } }
+                for _, name in ipairs(Swap.Names()) do
+                    entries[#entries + 1] = { value = name, text = name }
+                    if name == chosen then listed = true end
+                end
+                if chosen ~= "" and not listed then entries[#entries + 1] = { value = chosen, text = chosen } end
+                return entries
+            end,
+            get = function() return Swap.Get(key) end,
+            set = own(function(name) Swap.Set(key, name) end) }
+    end
+    local gearSets = { key = "sets", text = { "세트 교체", "Set swap" }, sections = {
+        { column = 1, text = { "장비 세트 자동 교체", "Automatic set swap" }, rows = {
+            { kind = "toggle", key = "setSwap", text = { "특성·장소가 바뀌면 세트 교체", "Swap sets on spec or place change" },
+              tip = { "특성을 바꾸거나 던전·공격대·전장에 드나들 때 아래에서 고른 세트를 입습니다. 전투 중이거나 낚싯대를 들고 있으면 끝난 뒤에 바꿉니다.",
+                  "Puts on the set picked here when you change spec or enter or leave a dungeon, raid or battleground. In combat or with a fishing pole in hand it waits until that ends." },
+              get = swapOn, set = own(function(on) Swap.SetOn(on) end) },
+            { kind = "note", key = "setSwapNote", lines = 2,
+              text = { "장소 세트를 먼저 쓰고, 없으면 특성 세트를 입습니다.", "The place set comes first; without one, the spec set is used." } },
+        } },
+        { column = 1, text = { "특성별 세트", "Sets by spec" }, rows = {
+            setChoice("spec1", "첫 번째 특성", "First spec"), setChoice("spec2", "두 번째 특성", "Second spec"),
+        } },
+        { column = 2, text = { "장소별 세트", "Sets by place" }, rows = {
+            setChoice("dungeon", "던전", "Dungeon"), setChoice("raid", "공격대", "Raid"),
+            setChoice("pvp", "전장", "Battleground"), setChoice("world", "그 밖의 곳", "Everywhere else"),
+        } },
+    } }
+
     local about = { key = "about", text = { "정보", "About" }, sections = {
         { column = 1, text = { "점수", "Scores" }, rows = {
             { kind = "note", key = "estimate", lines = 1,
@@ -729,7 +778,9 @@ local function describe()
             for i = 1, #WINDOW_TOPICS do Core.Unlisten(WINDOW_TOPICS[i], noticed) end
             Core.Cancel(WINDOW_TOPICS)
         end,
-        tabs = { general, filters, sources, lists, about },
+        -- a new file is only read after the game is restarted: until then there is no such tab
+        tabs = Swap and { general, filters, sources, lists, gearSets, about }
+            or { general, filters, sources, lists, about },
     }
 end
 

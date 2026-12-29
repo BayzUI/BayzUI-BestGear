@@ -68,6 +68,7 @@ Next\Recommend.lua
 Next\GroupGear.lua
 Next\TipLines.lua
 Next\Widgets.lua
+Next\SetSwap.lua
 Next\Options.lua
 Next\Launcher.lua
 Next\Window.lua
@@ -77,4 +78,5 @@ Next\TryOn.lua
 Next\Export.lua
 Next\ForeverExtras.lua
 Next\LootRollBadge.lua
+Next\RollLog.lua
 Next\Commands.lua

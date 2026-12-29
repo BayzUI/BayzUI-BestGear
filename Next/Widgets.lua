@@ -1559,7 +1559,7 @@ function Window:ApplyAlpha()
     if not (frame and key) then return end
     local alpha = ns.db and tonumber(ns.db[key]) or self.spec.alpha or 0.92
     if alpha < 0.3 then alpha = 0.3 elseif alpha > 1 then alpha = 1 end
-    if self.panel then
+    if self.lookPanel then
         self.bg:SetAlpha(alpha)
         return
     end
@@ -1613,7 +1613,7 @@ end
 local function lookWindow(win, frame)
     local panel = Look.Panel(frame, "window")
     if Look and Look.WindowRim then Look.WindowRim(frame) end
-    win.panel, win.bg = panel, panel.ground
+    win.lookPanel, win.bg = panel, panel.ground
     if win.spec.alphaKey then
         panel.edge:Hide()
         local r, g, b = Look.Color("ink")

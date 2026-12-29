@@ -765,7 +765,8 @@ Rules.gates = {
         maps = set{ 309, 409, 469, 509, 531, 533 },
         names = set{ "줄구룹", "zul'gurub", "화산 심장부", "molten core", "검은날개 둥지", "blackwing lair",
             "안퀴라즈 폐허", "ruins of ahn'qiraj", "안퀴라즈 사원", "ahn'qiraj temple", "temple of ahn'qiraj",
-            "낙스라마스", "naxxramas" },
+            "낙스라마스", "naxxramas", "월드 보스", "world boss" },
+        npcs = set{ 6109, 12397, 14887, 14888, 14889, 14890 },
         quests = set{ 7782, 7784, 7787, 8181, 8183, 8201, 8544, 8559, 8560, 8561, 8562, 8620, 8729, 8730, 8736, 8745,
             8789, 8790, 8791, 8802, 9023, 9120, 9230, 9232, 9257, 9269, 9270, 9271 },
         questRanges = { { 8041, 8113 }, { 8116, 8119 }, { 8141, 8148 }, { 8592, 8596 }, { 8602, 8603 }, { 8621, 8669 },
@@ -832,6 +833,7 @@ function Rules.GateOf(kind, value)
         if questIn(gates.firstRaid, value) then return "firstRaid" end
         if questIn(gates.darkmoonDeck, value) then return "darkmoonDeck" end
     elseif kind == "npc" then
+        if gates.legacyRaid.npcs[value] then return "legacyRaid" end
         if gates.firstRaid.npcs[value] then return "firstRaid" end
         if value == gates.darkmoon.vendor then return "darkmoon" end
     end
@@ -843,7 +845,7 @@ function Rules.GateOfRow(row)
     local gates = Rules.gates
     local name = plainName(row.inst)
     local legacy, first = gates.legacyRaid, gates.firstRaid
-    if legacy.maps[row.map] or (name and legacy.names[name]) or questIn(legacy, row.qid) then return "legacyRaid" end
+    if legacy.maps[row.map] or legacy.npcs[row.creature] or (name and legacy.names[name]) or questIn(legacy, row.qid) then return "legacyRaid" end
     if first.maps[row.map] or first.npcs[row.creature] or (name and first.names[name]) or questIn(first, row.qid) then
         return "firstRaid"
     end

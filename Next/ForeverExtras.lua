@@ -1326,27 +1326,47 @@ function Forever.SortedWishlist(currentInst)
     return out
 end
 
-local toastedWish = {}
+-- A wished item says "received" only when it is the player's own. A roll for it, or somebody else getting it, says that
+-- it dropped, once for each drop: every further line about the same item keeps it quiet.
+local SAME_DROP = 300
+local wishDrop, wishMine = {}, {}
+local function wishToast(id, mine)
+    local t = type(GetTime) == "function" and GetTime() or 0
+    local last = wishDrop[id]
+    wishDrop[id] = t
+    if mine then
+        if wishMine[id] and t - wishMine[id] < 2 then return false end
+        wishMine[id] = t
+    elseif last and t - last < SAME_DROP then
+        return false
+    end
+    local words = mine and textT("|cffff8000[위시리스트 획득!]|r %s", "|cffff8000[Wishlist item received!]|r %s")
+        or textT("|cffff8000[위시리스트 아이템 나옴]|r %s", "|cffff8000[Wishlist item dropped]|r %s")
+    local text = format(words, tostring(resolveItemInfo(id)))
+    if _G.UIErrorsFrame and type(_G.UIErrorsFrame.AddMessage) == "function" then
+        pcall(_G.UIErrorsFrame.AddMessage, _G.UIErrorsFrame, text, 1, 0.55, 0.12)
+    end
+    if _G.DEFAULT_CHAT_FRAME then _G.DEFAULT_CHAT_FRAME:AddMessage(text) end
+    if type(PlaySound) == "function" then pcall(PlaySound, 888) end
+    return true
+end
+
 function Forever.OnLootChat(msg)
     msg = safeStr(msg)
-    if not msg then return false end
-    for idStr in msg:gmatch("item:(%d+)") do
-        local id = tonumber(idStr)
-        if id and Forever.IsWishlisted(id) and not toastedWish[id] then
-            toastedWish[id] = true
-            local name = resolveItemInfo(id)
-            local text = textT(
-                format("|cffff8000[위시리스트 획득!]|r %s", name),
-                format("|cffff8000[Wishlist Drop!]|r %s", name))
-            if _G.UIErrorsFrame and type(_G.UIErrorsFrame.AddMessage) == "function" then
-                pcall(_G.UIErrorsFrame.AddMessage, _G.UIErrorsFrame, text, 1, 0.55, 0.12)
-            end
-            if _G.DEFAULT_CHAT_FRAME then _G.DEFAULT_CHAT_FRAME:AddMessage(text) end
-            if type(PlaySound) == "function" then pcall(PlaySound, 888) end
-            return true
-        end
-    end
-    return false
+    local Log = ns.RollLog
+    if not (msg and Log and Log.ReadLoot) then return false end
+    local kind, id, me = Log.ReadLoot(msg)
+    if not (kind and id and Forever.IsWishlisted(id)) then return false end
+    return wishToast(id, me and (kind == "got" or kind == "handed"))
+end
+
+function Forever.OnLootRoll(rollID)
+    local get = rawget(_G, "GetLootRollItemLink")
+    if type(get) ~= "function" then return false end
+    local ok, link = pcall(get, rollID)
+    link = ok and safeStr(link) or nil
+    local id = link and tonumber(link:match("item:(%d+)"))
+    return id ~= nil and Forever.IsWishlisted(id) and wishToast(id, false) or false
 end
 
 function Forever.InspectMouseover()
@@ -1390,6 +1410,7 @@ if type(pub) == "table" and pub ~= ns then
     pub.GetWishlistPins = ns.GetWishlistPins
     pub.OnWishlistChanged = ns.OnWishlistChanged
     pub.GetRecommendedEnchant = ns.GetRecommendedEnchant
+    pub.SlotHasEnchantGain = ns.SlotHasEnchantGain
     pub.GetItemMarketPrice = ns.GetItemMarketPrice
     pub.FormatMarketPriceBadge = ns.FormatMarketPriceBadge
 end
@@ -2579,6 +2600,7 @@ if Core and type(Core.On) == "function" then
         if Core.Tell then Core.Tell("spec") end
     end)
     Core.On("CHAT_MSG_LOOT", function(_, msg) Forever.OnLootChat(msg) end)
+    Core.On("START_LOOT_ROLL", function(_, rollID) Forever.OnLootRoll(rollID) end)
     Core.On("PLAYER_LOGIN", function()
         hookHost(rawget(_G, "CharacterFrame"))
         hookHost(rawget(_G, "InspectFrame"))
