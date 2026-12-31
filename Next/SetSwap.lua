@@ -95,9 +95,11 @@ local function holdsPole()
     return class == 2 and sub == 20 or class == 19 and sub == 10
 end
 
-local function busy()
-    if ask(rawget(_G, "UnitIsDeadOrGhost"), "player") then return true end
-    if ask(rawget(_G, "UnitCastingInfo"), "player") or ask(rawget(_G, "UnitChannelInfo"), "player") then return true end
+local function casting()
+    return ask(rawget(_G, "UnitCastingInfo"), "player") or ask(rawget(_G, "UnitChannelInfo"), "player")
+end
+
+local function locked()
     for _, slot in ipairs(GEAR_SLOTS) do
         if ask(rawget(_G, "IsInventoryItemLocked"), slot) then return true end
     end
@@ -108,12 +110,23 @@ local function attempt()
     if not waiting then return end
     if not (ns.db and ns.db.setSwap == true) then waiting = false return end
     -- Combat, or a fishing pole in hand: the fishing addon puts the old gear back itself. Both end with an event.
-    if Core.InCombat() or holdsPole() then return end
+    -- So does being dead.
+    if Core.InCombat() or holdsPole() or ask(rawget(_G, "UnitIsDeadOrGhost"), "player") then return end
     local name = Swap.Wanted()
     if not name then waiting = false return end
-    if busy() then
+    if casting() then                                       -- however long it takes: a cast ends by itself
+        tries = 0
+        Core.Defer(attempt, attempt, RETRY)
+        return
+    end
+    if locked() then
         tries = tries + 1
-        if tries < TRIES then Core.Defer(attempt, attempt, RETRY) end
+        if tries < TRIES then
+            Core.Defer(attempt, attempt, RETRY)
+        else
+            waiting = false
+            say("장비 세트 '%s'을(를) 입지 못했습니다.", "Could not put on equipment set '%s'.", name)
+        end
         return
     end
     waiting = false

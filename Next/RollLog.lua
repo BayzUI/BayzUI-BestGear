@@ -791,11 +791,36 @@ local UNSOLD = { "유찰", "무득", "unsold", "no bids", "流拍" }
 local CLOSED = { "마감", "땡", "종료", "끝", "closed", "stop" }
 local STARTS = { "경매", "시작", "입찰", "주사위", "auction", "bid", "roll" }
 
+local SALES = { "auction", "bid", "경매", "입찰", "시작" }
+local DICE = { "roll", "dice", "주사위", "굴려", "굴리" }
+local MONEY = { "bid", "g", "k", "w", "金", "萬", "万", "千", "입찰", "콜", "골", "만", "천", "백" }
+
 local function holds(text, list)
     for _, word in ipairs(list) do
         if text:find(word, 1, true) then return true end
     end
     return false
+end
+
+-- "100골", "2k": an amount with its unit
+local function priced(text)
+    for word in text:gmatch("%S+") do
+        if word:find("%d") and holds(word, MONEY) and amount(word) then return true end
+    end
+    return false
+end
+
+-- Whether a number said after an item was linked opens an auction. A number alone may be anything (a chat roll, a count,
+-- an answer), so it needs a unit of money, a link put up for sale, an auction earlier in this run, or a raid and three digits.
+local function opensAuction(event, text)
+    if holds(text, MONEY) then return true end
+    if lastLink.dice then return false end
+    if lastLink.sale then return true end
+    for _, e in ipairs(Log.List()) do
+        if now() - e.at > SAME_RUN then break end
+        if e.kind == "bid" then return true end
+    end
+    return event:find("RAID", 1, true) ~= nil and (amount(text) or 0) >= 100
 end
 
 -- "마감", "마감합니다", "땡!!" but not "곧 마감" or "마감할까요?"
@@ -948,7 +973,8 @@ function Log.Say(event, msg, sender, guid)
     end
     if leader and link then
         nextItem(not more and link or nil)
-        lastLink = not more and { link = link, at = t } or nil
+        lastLink = not more and { link = link, at = t, dice = holds(lower, DICE),
+            sale = holds(lower, SALES) or priced(lower) } or nil
         changed()
         return true
     end
@@ -976,7 +1002,7 @@ function Log.Say(event, msg, sender, guid)
     local bid = amount(text)
     if not bid or (leader and bid <= 10) then return false end
     if not auction then
-        if leader or not lastLink or t - lastLink.at > LINK_TIME then return false end
+        if leader or not lastLink or t - lastLink.at > LINK_TIME or not opensAuction(event, lower) then return false end
         auction = add("bid", lastLink.link)
         appear(auction)
     end

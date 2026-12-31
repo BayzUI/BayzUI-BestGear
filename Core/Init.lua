@@ -2337,6 +2337,11 @@ function ns:CraftDetailLines(id)
     end
     local english = L["요구 레벨"] ~= "요구 레벨"
     local sourceData = english and apiInfo.srcEn or apiInfo.src
+    local data = _G.BayzUI_Data
+    if type(sourceData) == "string" and type(data) == "table" and type(data.OpenText) == "function" then
+        local ok, kept = pcall(data.OpenText, sourceData)
+        if ok and type(kept) == "string" then sourceData = kept end
+    end
     if sourceData and sourceData ~= "" then outputList[#outputList + 1] = L["  배우는 곳: "] .. sourceData end
     return outputList
 end

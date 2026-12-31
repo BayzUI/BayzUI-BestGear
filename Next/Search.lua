@@ -42,12 +42,12 @@ local STATS = {
 
 local window
 local filter = {}
-local found = { rows = {}, total = 0, missed = 0, waiting = 0, state = "idle", walked = false }
+local found = { rows = {}, total = 0, missed = 0, waiting = 0, hidden = 0, unknown = 0, state = "idle", walked = false }
 local picked
 
 local function defaults()
     filter.text, filter.low, filter.high, filter.noReq = "", 0, ns.Rules.caps.level, true
-    filter.quality = { [2] = true, [3] = true }
+    filter.quality = { [2] = true, [3] = true, [4] = true, [5] = true }
     filter.kinds = { drop = true, quest = true, craft = true, vendor = true }
     filter.mine, filter.group = false, nil
     filter.material, filter.weapon, filter.stat, filter.set = nil, nil, nil, false
@@ -143,6 +143,21 @@ local function passes(entry, id, want)
     return ns.db ~= nil and ns.db.unknownItems == true
 end
 
+-- Why a piece whose name or source was typed is not listed: "filter" (another filter would show it), "unknown" (nobody
+-- knows where it comes from, and the settings hide those), or nil when it cannot be had at all yet.
+local function whyHidden(id)
+    local rows = ns.Sources.Of(id)
+    local known = false
+    for i = 1, rows and #rows or 0 do
+        if rows[i].kind ~= "unknown" then
+            known = true
+            if ns.Sources.Open(rows[i], id) then return "filter" end
+        end
+    end
+    if known then return nil end
+    return ns.db ~= nil and ns.db.unknownItems == true and "filter" or "unknown"
+end
+
 local function rowOf(entry, id)
     return { id = id, req = entry.req or 0, ilvl = entry.ilvl or 0,
         quality = entry.quality or (_G.BayzUICatalogV1 and _G.BayzUICatalogV1.quality(id)) or 0 }
@@ -182,6 +197,18 @@ local function run(job, want)
                             unnamed[#unnamed + 1] = id
                         end
                     end
+                elseif entry and needle ~= "" then
+                    local hit = find(Sources.Text.Search(id), needle, 1, true)
+                    if not hit then
+                        local name = ns.Stats.Brief(id)
+                        hit = name and find(fold(name), needle, 1, true)
+                    end
+                    local why = hit and whyHidden(id)
+                    if why == "filter" then
+                        found.hidden, changed = found.hidden + 1, true
+                    elseif why then
+                        found.unknown, changed = found.unknown + 1, true
+                    end
                 end
             end
             job:Pause()
@@ -196,6 +223,7 @@ end
 
 local function clear()
     found.rows, found.total, found.missed, found.waiting, found.walked = {}, 0, 0, 0, false
+    found.hidden, found.unknown = 0, 0
 end
 
 function Search.Find()
@@ -518,6 +546,16 @@ local function build(win, _, body)
     win.status:SetPoint("RIGHT", opacity, "LEFT", -10, 0)
 end
 
+local function hiddenWords(parts)
+    if found.hidden > 0 then
+        parts[#parts + 1] = ns.F("조건에 가려진 아이템 %d개", "%d hidden by the filters", found.hidden)
+    end
+    if found.unknown > 0 then
+        parts[#parts + 1] = ns.F("획득처를 몰라 숨긴 아이템 %d개", "%d hidden: source unknown", found.unknown)
+    end
+    return parts
+end
+
 local function statusWords()
     local parts = {}
     local shown = #found.rows
@@ -538,6 +576,7 @@ local function statusWords()
     if found.missed > 0 then
         parts[#parts + 1] = ns.F("%d개는 불러오지 못해 제외했습니다", "%d could not be loaded and were left out", found.missed)
     end
+    hiddenWords(parts)
     return concat(parts, " · ")
 end
 
@@ -568,10 +607,13 @@ local function refresh(win)
     else
         empty = { "검색 결과가 없습니다.", "No results." }
     end
-    local key = empty and empty[1] or ""
+    local hidden = found.state ~= "running" and #rows == 0 and found.hidden + found.unknown > 0
+    local key = (empty and empty[1] or "") .. (hidden and found.hidden .. "/" .. found.unknown or "")
     if win.shown.empty ~= key then
         win.shown.empty = key
-        if empty then W.SetText(win.list.none, empty[1], empty[2]) else W.SetText(win.list.none, nil) end
+        if hidden then
+            W.SetText(win.list.none, function() return ns.T(empty[1], empty[2]) .. "\n" .. concat(hiddenWords({}), "\n") end)
+        elseif empty then W.SetText(win.list.none, empty[1], empty[2]) else W.SetText(win.list.none, nil) end
     end
 
     if win.shown.pick ~= picked then
