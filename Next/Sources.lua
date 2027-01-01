@@ -1328,6 +1328,7 @@ end
 local function placeText(inst)
     if type(inst) ~= "string" or inst == "" or inst == "?" then return nil end
     inst = gsub(inst, "&#x27;", "'")
+    if inst == "World Drop" then return ns.T("월드 드랍", "World drop") end
     local korean = hasHigh(inst)
     if ns.GetActiveLocale() == "koKR" then
         if korean then return inst end
